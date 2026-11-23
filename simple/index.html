@@ -93,7 +93,7 @@ textarea { min-height: 64px; resize: vertical; }
 .seg.big button { font-size: 20px; font-weight: 700; padding: 14px; }
 .seg button[aria-pressed="true"] { background: var(--sel); color: var(--sel-ink); border-color: var(--sel); }
 
-/* The squeeze scale: the study's moisture score, 1 dry to 6 wet. */
+/* The squeeze scale: the study's moisture score, 0 dust to 6 wet. */
 .loadgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .loadgrid button { display: grid; justify-items: center; align-content: center; gap: 4px;
   min-height: 72px; padding: 10px 6px; border-radius: 8px; border: 1px solid var(--line);
@@ -186,6 +186,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
         <span class="label">Squeeze test</span>
         <p class="hint">Take a handful from the middle of the chamber and squeeze hard.</p>
         <div class="squeeze" id="squeeze">
+          <button type="button" data-v="0"><span class="n">0</span><span>Dust, will not hold at all</span><span class="band dry">dry</span></button>
           <button type="button" data-v="1"><span class="n">1</span><span>Crumbles, dry</span><span class="band dry">dry</span></button>
           <button type="button" data-v="2"><span class="n">2</span><span>Holds briefly, then crumbles</span><span class="band dry">dry</span></button>
           <button type="button" data-v="3"><span class="n">3</span><span>Holds shape, no water</span><span class="band good">good</span></button>
@@ -390,7 +391,7 @@ function buildObservation() {
     if (!row.miss_reason) return "Say why the chamber could not be scored.";
     return row;
   }
-  if (!state.squeeze) return "Pick a squeeze grade from 1 to 6.";
+  if (!state.squeeze) return "Pick a squeeze grade from 0 to 6.";
   if (state.smell_level === undefined) return "Pick a smell level: 0, 1 or 2.";
   row.squeeze = Number(state.squeeze);
   row.moisture_class = moistureClass(row.squeeze);

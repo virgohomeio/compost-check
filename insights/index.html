@@ -837,9 +837,9 @@ const grade = (o) => {   // the study's reward for one score (Machine_Learning/r
   // The plan's failure smell: offensive (level 2) sour at the material (2026-10-26).
   if (o.smell_descriptor === "sour" && o.smell_location === "material" && Number(o.smell_level) >= 2) return -2;
   const q = Number(o.squeeze); if (o.squeeze == null || Number.isNaN(q)) return null;
-  return q >= 6 ? -2 : q <= 2 ? -1 : 1;
+  return q >= 6 || q === 0 ? -2 : q <= 2 ? -1 : 1;   // 0 = dust (23 Nov 2026), the dry extreme
 };
-const outcomeOf = (s) => s === 1 ? "good" : s === -1 ? "dry" : s === -2 ? "wet / sour" : null;
+const outcomeOf = (s) => s === 1 ? "good" : s === -1 ? "dry" : s === -2 ? "wet / sour / dust" : null;
 
 // ---------------------------------------------------------------- stage 3 readiness
 // The same 8 conditions as `python -m Machine_Learning readiness` (readiness.py,
@@ -1071,11 +1071,11 @@ function scatterCard(box, graded) {
   const W = 420, Hh = 220, m = { l: 44, r: 12, t: 10, b: 34 };
   let x0 = Math.min(...pts.map((p) => p.x)), x1 = Math.max(...pts.map((p) => p.x));
   if (x1 - x0 < 0.2) { x0 -= 0.1; x1 += 0.1; }
-  const X = (v) => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), Y = (v) => m.t + (6.5 - v) / 6 * (Hh - m.t - m.b);
+  const X = (v) => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), Y = (v) => m.t + (6.5 - v) / 7 * (Hh - m.t - m.b);
   const colors = { L: cssVar("--s1"), R: cssVar("--s2") };
   const ticksX = [0, 0.25, 0.5, 0.75, 1].map((f) => x0 + f * (x1 - x0));
   card.insertAdjacentHTML("beforeend", `<div class="scroll"><svg class="scatter" viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="Scatter of squeeze score against vapour pressure">
-    ${[1, 2, 3, 4, 5, 6].map((v) => `<line class="gridl" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
+    ${[0, 1, 2, 3, 4, 5, 6].map((v) => `<line class="gridl" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
     ${ticksX.map((v) => `<text x="${X(v)}" y="${Hh - m.b + 16}" text-anchor="middle">${v.toFixed(2)}</text>`).join("")}
     <text x="${(W + m.l) / 2}" y="${Hh - 4}" text-anchor="middle">vapour pressure, kPa</text>
     ${pts.map((p) => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="5" fill="${colors[p.ch]}" fill-opacity="0.85" stroke="${cssVar("--panel")}" stroke-width="2"><title>Chamber ${p.ch}: squeeze ${p.y}, ${p.x.toFixed(3)} kPa</title></circle>`).join("")}

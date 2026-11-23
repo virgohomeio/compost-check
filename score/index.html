@@ -117,7 +117,7 @@ textarea { min-height: 64px; resize: vertical; }
 .loadgrid .g { font-weight: 700; font-size: 14px; text-align: center; }
 .loadgrid button[aria-pressed="true"] { border-color: var(--sel); box-shadow: inset 0 0 0 2px var(--sel); }
 
-/* The squeeze scale: the study's moisture score, 1 dry to 6 wet. */
+/* The squeeze scale: the study's moisture score, 0 dust to 6 wet. */
 .squeeze { display: grid; gap: 6px; }
 .squeeze button { display: grid; grid-template-columns: 2.2em 1fr auto; align-items: center; gap: 10px;
   text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
@@ -247,6 +247,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
         <span class="label">Squeeze test</span>
         <p class="hint">Take a handful from the middle of the chamber and squeeze hard.</p>
         <div class="squeeze" data-group="squeeze">
+          <button type="button" data-v="0"><span class="n">0</span><span>Dust, will not hold at all</span><span class="band dry">dry</span></button>
           <button type="button" data-v="1"><span class="n">1</span><span>Crumbles, dry</span><span class="band dry">dry</span></button>
           <button type="button" data-v="2"><span class="n">2</span><span>Holds briefly, then crumbles</span><span class="band dry">dry</span></button>
           <button type="button" data-v="3"><span class="n">3</span><span>Holds shape, no water</span><span class="band good">good</span></button>
@@ -589,7 +590,7 @@ function buildScore() {
     if (!row.miss_reason) return "Say why the chamber was missed.";
     return { observations: [row] };
   }
-  if (!state.squeeze) return "Pick a squeeze grade from 1 to 6.";
+  if (!state.squeeze) return "Pick a squeeze grade from 0 to 6.";
   row.squeeze = Number(state.squeeze);
   row.moisture_class = moistureClass(row.squeeze);
   if (state.smell_level !== undefined) row.smell_level = Number(state.smell_level);
@@ -992,7 +993,7 @@ function editFields(kind, r) {
   if (kind === "water") f.push(["value", "Water, mL", input("number", r.value), num]);
   if (kind === "score") {
     const missed = input("checkbox"); missed.checked = !!r.missed;
-    f.push(["squeeze", "Squeeze 1–6", select(opt(["1", "2", "3", "4", "5", "6"]), r.squeeze), num],
+    f.push(["squeeze", "Squeeze 0–6", select(opt(["0", "1", "2", "3", "4", "5", "6"]), r.squeeze), num],
            ["smell_level", "Smell 0–2", select(opt(["0", "1", "2"]), r.smell_level), num],
            ["smell", "Smell type", select(opt(["none", "sour", "garbage", "musty", "ammonia", "earthy"]), r.smell), txt],
            ["smell_where", "Smelled at", select(opt(["none", "material", "room"]), r.smell_where), txt],
