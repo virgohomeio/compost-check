@@ -244,11 +244,17 @@ section.card details.more { border: 0; padding: 0; }
   </section>
   <section class="card" data-panel="policy" hidden>
     <h2>What it did</h2>
-    <div class="chart-grid" id="policy-action-chart"></div>
+    <p class="hint">One chart per chamber. Left axis: the action, A0 dormant to A4 boost; the solid line is what it picked, the dashed line the action it gave the highest chance. A ring marks a decision where a guardrail took actions off the menu (hover for why). Right axis: the last squeeze score it saw (0 to 6). The shading says which policy decided.</p>
+    <div class="chart-grid" id="policy-side-charts"></div>
     <p class="hint" id="decisions-constant"></p>
-    <p class="hint">Every decision in the range, newest first: what it picked, the chance it gave each action it could choose from (the bars), and why the set was narrowed.</p>
-    <div class="scroll"><table class="t" id="decisions-table"></table></div>
   </section>
+  <details class="more" data-panel="policy" data-key="policy-table" hidden>
+    <summary>Every decision, as a table <span class="count"></span></summary>
+    <div class="body">
+      <p class="hint">Newest first: what it picked, the chance it gave each action it could choose from (the bars), and the guardrail, if any, that took actions off the menu.</p>
+      <div class="scroll"><table class="t" id="decisions-table"></table></div>
+    </div>
+  </details>
   <details class="more" data-panel="policy" data-key="policy-asked" hidden>
     <summary>Blower and heaters: asked vs applied <span class="count"></span></summary>
     <div class="body">
@@ -520,12 +526,14 @@ function queuePlot(build) {
 }
 const COLORS = () => ["--s1", "--s2", "--s3", "--s4", "--s5"].map(cssVar);
 
-/* panel: {title, unit, series:[{label, values}], xs, step, binary, yNames, yRange, yLog, markers} */
+/* panel: {title, unit, series:[{label, values, scale, pointsOnly, dash, fmt}], xs, step, binary, yNames, yRange, yLog, markers,
+   y2: {range, label} (a second, right-hand axis for series with scale "y2"), bands: [{t0, t1, color}] (shaded spans), legend: html} */
 function timeChart(box, panel) {
   const card = document.createElement("div"); card.className = "chart";
   card.innerHTML = `<h3>${esc(panel.title)} <span class="unit">(${esc(panel.unit)})</span></h3>`;
   const plotBox = document.createElement("div"); plotBox.className = "plot";
   card.appendChild(plotBox); box.appendChild(card);
+  if (panel.legend) { const lg = document.createElement("p"); lg.className = "hint"; lg.innerHTML = panel.legend; card.appendChild(lg); }
   if (!panel.xs.length || panel.series.every((s) => s.values.every((v) => v == null))) {
     plotBox.outerHTML = `<p class="empty">${esc(panel.empty || "No values in this time range.")}</p>`;
     return;
@@ -548,14 +556,24 @@ function timeChart(box, panel) {
     width: Math.max(240, plotBox.clientWidth), height: panel.height || 200,
     cursor: { drag: { x: true, y: false } },
     scales: { x: xRange ? { time: true, range: xRange } : { time: true }, y: panel.yNames ? { range: [-0.3, panel.yNames.length - 0.7] } : (panel.yRange ? { range: panel.yRange } : panel.yLog ? { distr: 3 } : {}) },
-    axes: [{ stroke: ink, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid } }, yAxis],
+    axes: [{ stroke: ink, grid: { stroke: grid, width: 1 }, ticks: { stroke: grid } }, yAxis].concat(panel.y2 ? [{
+      scale: "y2", side: 1, stroke: ink, grid: { show: false }, ticks: { stroke: grid }, size: 40, label: panel.y2.label, labelSize: 18,
+      splits: () => { const [a, b] = panel.y2.range; const out = []; for (let v = Math.ceil(a); v <= b; v++) out.push(v); return out; } }] : []),
     series: [{ label: "Time", value: (u, v) => v == null ? "–" : when(v) }].concat(panel.series.map((s, i) => ({
-      label: s.label, stroke: s.color || colors[i % 5], width: s.dash ? 1.5 : 2, dash: s.dash, spanGaps: !!panel.spanGaps,
-      points: { show: !!panel.points, size: 7, fill: s.color || colors[i % 5] },
-      paths: panel.step ? uPlot.paths.stepped({ align: 1 }) : (panel.points && !panel.lines ? () => null : undefined),
-      value: (u, v, si, di) => v == null ? "–" : panel.yNames ? (panel.yNames[v] ?? v) : (s.fmt ? s.fmt(v, di) : String(+v.toFixed(3))),
+      label: s.label, stroke: s.color || colors[i % 5], width: s.dash ? 1.5 : 2, dash: s.dash, spanGaps: !!panel.spanGaps, scale: s.scale || "y",
+      points: s.pointsOnly ? { show: true, size: 11, width: 2, stroke: s.color || colors[i % 5], fill: "transparent" }
+        : { show: !!panel.points, size: 7, fill: s.color || colors[i % 5] },
+      paths: s.pointsOnly ? () => null : panel.step ? uPlot.paths.stepped({ align: 1 }) : (panel.points && !panel.lines ? () => null : undefined),
+      value: (u, v, si, di) => v == null ? "–" : s.fmt ? s.fmt(v, di) : (panel.yNames && (s.scale || "y") === "y") ? (panel.yNames[v] ?? v) : String(+v.toFixed(3)),
     }))),
-    hooks: markers.length ? { draw: [(u) => {
+    hooks: Object.assign(panel.bands && panel.bands.length ? { drawAxes: [(u) => {
+      const ctx = u.ctx; const top = u.bbox.top, h = u.bbox.height, left = u.bbox.left, right = left + u.bbox.width;
+      panel.bands.forEach((b) => {
+        const x0 = Math.max(left, u.valToPos(b.t0, "x", true)), x1 = Math.min(right, u.valToPos(b.t1, "x", true));
+        if (x1 <= x0) return;
+        ctx.save(); ctx.fillStyle = b.color; ctx.globalAlpha = 0.13; ctx.fillRect(x0, top, x1 - x0, h); ctx.restore();
+      });
+    }] } : {}, markers.length ? { draw: [(u) => {
       const ctx = u.ctx; const top = u.bbox.top, h = u.bbox.height;
       markers.forEach((m) => {
         const x = u.valToPos(m.t, "x", true);
@@ -563,8 +581,9 @@ function timeChart(box, panel) {
         ctx.save(); ctx.strokeStyle = m.color; ctx.globalAlpha = 0.55; ctx.lineWidth = 2 * devicePixelRatio;
         ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + h); ctx.stroke(); ctx.restore();
       });
-    }] } : {},
+    }] } : {}),
   };
+  if (panel.y2) opts.scales.y2 = { range: panel.y2.range };
   plots.push(new uPlot(opts, [panel.xs].concat(panel.series.map((s) => s.values)), plotBox));
   });
 }
@@ -773,18 +792,51 @@ async function renderPolicy() {
   const held = (c, f) => { let cur = null; const rows = ch[c];
     return xs.map((t) => { const r = rows.filter((x) => sec(x.ts_utc) <= t).pop(); if (r) cur = f(r); return cur; }); };
   const machineAt = (f) => { let cur = null; return xs.map((t) => { const r = dec.filter((x) => sec(x.ts_utc) <= t).pop(); if (r) cur = f(r); return cur; }); };
-  const abox = $("policy-action-chart"); abox.textContent = "";
-  timeChart(abox, { title: "Action in force", unit: "A0 to A4", xs, step: true, yNames: ACTIONS,
-    series: ["L", "R"].map((c) => ({ label: `Chamber ${c}`, values: held(c, (r) => ACTIONS.indexOf(r.action)),
-      fmt: (v) => `${ACTIONS[v]} ${ACTION_NAMES[ACTIONS[v]]}` })) });
+  // One chart per chamber (Junaid, 2 Dec): chosen and likely action on the left axis, the last
+  // squeeze on the right, guardrails as rings, and the policy that decided as shading.
+  const sbox = $("policy-side-charts"); sbox.textContent = "";
+  const likely = (r) => { const p = parseProbs(r); const allowed = String(r.allowed_set || "").split("|").filter(Boolean);
+    let best = null; (allowed.length ? allowed : ACTIONS).forEach((a) => { if (p[a] != null && (best == null || p[a] > p[best])) best = a; });
+    return best ?? r.action; };
+  // Drift alarm: the harness logs "... until the block ends <end_utc>" and puts the chamber on matched mode until then.
+  const drift = (c) => data.events.filter((e) => e.type === "alarm" && e.chamber === c && /^drift alarm/.test(e.note || ""))
+    .map((e) => { const m = /block ends (\S+)\)?$/.exec(e.note || ""); return { t0: sec(e.ts_utc), t1: m ? sec(m[1].replace(/\)$/, "")) : now }; });
+  const POLICY_BAND = { learned: ["--s3", "learned policy"], matched: ["--muted", "matched mode"],
+    drift: ["--bad", "matched after a drift alarm"], explore: ["--s4", "exploring (random)"] };
+  const kindOf = (r, dr) => { const t = sec(r.ts_utc);
+    if (r.arm === "matched" && dr.some((w) => t >= w.t0 - 60 && t < w.t1)) return "drift";
+    return POLICY_BAND[r.arm] ? r.arm : (/^random/.test(r.policy_version || "") ? "explore" : /^matched/.test(r.policy_version || "") ? "matched" : "learned"); };
+  ["L", "R"].forEach((c) => {
+    const rows = ch[c], dr = drift(c);
+    const bands = rows.map((r, i) => ({ t0: sec(r.ts_utc), t1: i + 1 < rows.length ? sec(rows[i + 1].ts_utc) : now, kind: kindOf(r, dr) }));
+    const seen = [...new Set(bands.map((b) => b.kind))];
+    const ringAt = new Map(rows.filter((r) => r.restrict_reason && r.restrict_reason !== "none").map((r) => [sec(r.ts_utc), r]));
+    const act = (v) => v == null ? "–" : `${ACTIONS[v]} ${ACTION_NAMES[ACTIONS[v]]}`;
+    timeChart(sbox, { title: `Chamber ${c}`, unit: "action and squeeze", xs, step: true, yNames: ACTIONS, height: 240,
+      y2: { range: [0, 6], label: "squeeze" },
+      bands: bands.map((b) => ({ t0: b.t0, t1: b.t1, color: cssVar(POLICY_BAND[b.kind][0]) })),
+      legend: "Shading: " + seen.map((k) => `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(${POLICY_BAND[k][0]});opacity:.45;margin:0 4px 0 8px"></span>${POLICY_BAND[k][1]}`).join(""),
+      series: [
+        { label: "Chosen action", values: held(c, (r) => ACTIONS.indexOf(r.action)), fmt: act },
+        { label: "Likely action", values: held(c, (r) => ACTIONS.indexOf(likely(r))), dash: [6, 4], fmt: act },
+        { label: "Guardrail", pointsOnly: true, color: cssVar("--bad"),
+          values: xs.map((t) => ringAt.has(t) ? ACTIONS.indexOf(ringAt.get(t).action) : null),
+          fmt: (v, di) => { const r = ringAt.get(xs[di]); return r ? (REASON_TEXT[r.restrict_reason] || r.restrict_reason) : "–"; } },
+        { label: "Last squeeze", scale: "y2", color: cssVar("--s5"), width: 2.5, values: held(c, (r) => r.last_squeeze == null ? null : Number(r.last_squeeze)),
+          fmt: (v) => v == null ? "–" : String(v) },
+        { label: "Policy", pointsOnly: true, scale: "y2", color: "transparent", values: xs.map(() => 0),
+          fmt: (v, di) => { const b = bands.filter((x) => x.t0 <= xs[di]).pop(); return b ? POLICY_BAND[b.kind][1] : "–"; } },
+      ] });
+  });
 
   const shown = actionsShown();
   const varies = (k) => new Set(dec.map((d) => String(d[k]))).size > 1;
   const col = { policy: varies("policy_version"), steer: varies("scores_steer") };
   $("decisions-constant").textContent = (col.policy || col.steer) ? ""
     : `All ${dec.length} decision${dec.length === 1 ? "" : "s"}: ${PLAIN.policy(latest.policy_version)}, ${PLAIN.steer(latest.scores_steer)}.`;
+  summaryCount("policy-table", `${dec.length} decision${dec.length === 1 ? "" : "s"}${dec.length > 200 ? ", newest 200 shown" : ""}`);
   const rows = dec.slice().reverse().slice(0, 200);
-  $("decisions-table").innerHTML = `<thead><tr><th>When</th><th>Ch</th><th>Picked</th><th>Chance of each action</th><th>Narrowed by</th>${col.steer ? "<th>Scores steer</th>" : ""}<th class="num">Last squeeze</th>${col.policy ? "<th>Policy</th>" : ""}</tr></thead><tbody>` +
+  $("decisions-table").innerHTML = `<thead><tr><th>When</th><th>Ch</th><th>Picked</th><th>Chance of each action</th><th>Guardrail</th>${col.steer ? "<th>Scores steer</th>" : ""}<th class="num">Last squeeze</th>${col.policy ? "<th>Policy</th>" : ""}</tr></thead><tbody>` +
     rows.map((r) => { const p = parseProbs(r); const allowed = String(r.allowed_set || "").split("|");
       const bars = shown.map((a) => { const v = p[a]; const h = v == null ? 0 : Math.round(v * 100);
         return `<span class="${a === r.action ? "chosen" : ""}" title="${a}: ${v == null ? "not recorded" : h + " %"}"><i><b style="height:${allowed.includes(a) ? Math.max(h, v ? 4 : 0) : 0}%"></b></i>${a}${v == null ? "" : `<br>${h}%`}</span>`; }).join("");
