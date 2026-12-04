@@ -16,7 +16,7 @@
   --accent: #2f5d3a; --accent-ink: #ffffff; --sel: #1d1f1c; --sel-ink: #ffffff;
   --good: #2f7d4a; --good-soft: #e3f1e6; --warn: #9a5b00; --warn-soft: #fbefd9;
   --bad: #a3261f; --bad-soft: #f8e1df; --wet: #1f5f9a; --wet-soft: #dfeaf6;
-  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #7a4bd0;
   --grid: #ecebe6; --heat: 47, 93, 58;
   --radius: 10px;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -29,7 +29,7 @@
     --accent: #6fb384; --accent-ink: #0f1a12; --sel: #ecede8; --sel-ink: #151714;
     --good: #7cc98f; --good-soft: #1f3325; --warn: #e0a64a; --warn-soft: #3a2e19;
     --bad: #ef7d74; --bad-soft: #3d1f1d; --wet: #7fb4e6; --wet-soft: #1b2a3a;
-    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #a98bf0;
     --grid: #2a2e29; --heat: 111, 179, 132;
     color-scheme: dark;
   }
@@ -39,7 +39,7 @@
   --accent: #6fb384; --accent-ink: #0f1a12; --sel: #ecede8; --sel-ink: #151714;
   --good: #7cc98f; --good-soft: #1f3325; --warn: #e0a64a; --warn-soft: #3a2e19;
   --bad: #ef7d74; --bad-soft: #3d1f1d; --wet: #7fb4e6; --wet-soft: #1b2a3a;
-  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #a98bf0;
   --grid: #2a2e29; --heat: 111, 179, 132;
   color-scheme: dark;
 }
@@ -94,6 +94,11 @@ section.card h2 { margin: 0; font-size: 17px; text-wrap: balance; }
 .uplot .u-legend { font-size: 12px; text-align: left; color: var(--ink); }
 .uplot .u-legend .u-series th { font-weight: 400; color: var(--muted); }
 .uplot .u-legend .u-value { font-variant-numeric: tabular-nums; }
+/* Legend in fixed cells: a value that changes length on hover moves nothing else (Junaid, 4 Dec). */
+.legend-rows .uplot .u-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 2px 16px; width: 100%; }
+.legend-rows .uplot .u-legend .u-series { display: flex; align-items: baseline; gap: 4px; min-width: 0; margin: 0; padding: 0; }
+.legend-rows .uplot .u-legend .u-series th { flex: 0 0 9.5em; white-space: nowrap; text-align: left; }
+.legend-rows .uplot .u-legend .u-value { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .uplot .u-select { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .markers-key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
 .markers-key span::before { content: ""; display: inline-block; width: 3px; height: 12px; margin-right: 6px; vertical-align: -2px; background: var(--c); }
@@ -527,9 +532,10 @@ function queuePlot(build) {
 const COLORS = () => ["--s1", "--s2", "--s3", "--s4", "--s5"].map(cssVar);
 
 /* panel: {title, unit, series:[{label, values, scale, pointsOnly, dash, fmt}], xs, step, binary, yNames, yRange, yLog, markers,
-   y2: {range, label} (a second, right-hand axis for series with scale "y2"), bands: [{t0, t1, color}] (shaded spans), legend: html} */
+   y2: {range, label} (a second, right-hand axis for series with scale "y2"), bands: [{t0, t1, color}] (shaded spans), legend: html,
+   cls: extra class on the card, e.g. "legend-rows"} */
 function timeChart(box, panel) {
-  const card = document.createElement("div"); card.className = "chart";
+  const card = document.createElement("div"); card.className = "chart" + (panel.cls ? " " + panel.cls : "");
   card.innerHTML = `<h3>${esc(panel.title)} <span class="unit">(${esc(panel.unit)})</span></h3>`;
   const plotBox = document.createElement("div"); plotBox.className = "plot";
   card.appendChild(plotBox); box.appendChild(card);
@@ -713,6 +719,10 @@ function nextDecision(now = Date.now()) {
   const next = slots.find((s) => s > nowMin) ?? slots[0] + 1440;
   return new Date(now + (next - nowMin) * 60000 - new Date(now).getSeconds() * 1000);
 }
+// Short forms for the chart legend, where a long text would be cut off.
+const REASON_SHORT = { last_wet: "wet: drying only", last_dry: "dry: gentle only", stale_score: "no score 30 h: middle only",
+  dry_smell: "dry + sour smell: middle or heavy", firmware_modes: "firmware: light or heavy",
+  firmware_last_dry: "firmware, dry: light", firmware_last_wet: "firmware, wet: heavy" };
 const REASON_TEXT = { none: "nothing narrowed: all five allowed", last_wet: "last score wet: only drying actions",
   dry_smell: "last score dry with an offensive sour smell: A2 middle or A3 heavy",
   last_dry: "last score dry: only gentle actions", stale_score: "no score for 30 h: middle actions only",
@@ -812,17 +822,17 @@ async function renderPolicy() {
     const seen = [...new Set(bands.map((b) => b.kind))];
     const ringAt = new Map(rows.filter((r) => r.restrict_reason && r.restrict_reason !== "none").map((r) => [sec(r.ts_utc), r]));
     const act = (v) => v == null ? "–" : `${ACTIONS[v]} ${ACTION_NAMES[ACTIONS[v]]}`;
-    timeChart(sbox, { title: `Chamber ${c}`, unit: "action and squeeze", xs, step: true, yNames: ACTIONS, height: 240,
+    timeChart(sbox, { title: `Chamber ${c}`, unit: "action and squeeze", xs, step: true, yNames: ACTIONS, height: 240, cls: "legend-rows",
       y2: { range: [0, 6], label: "squeeze" },
       bands: bands.map((b) => ({ t0: b.t0, t1: b.t1, color: cssVar(POLICY_BAND[b.kind][0]) })),
       legend: "Shading: " + seen.map((k) => `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(${POLICY_BAND[k][0]});opacity:.45;margin:0 4px 0 8px"></span>${POLICY_BAND[k][1]}`).join(""),
       series: [
-        { label: "Chosen action", values: held(c, (r) => ACTIONS.indexOf(r.action)), fmt: act },
-        { label: "Likely action", values: held(c, (r) => ACTIONS.indexOf(likely(r))), dash: [6, 4], fmt: act },
+        { label: "Chosen action", color: cssVar("--s1"), values: held(c, (r) => ACTIONS.indexOf(r.action)), fmt: act },
+        { label: "Likely action", color: cssVar("--ink"), values: held(c, (r) => ACTIONS.indexOf(likely(r))), dash: [6, 4], fmt: act },
         { label: "Guardrail", pointsOnly: true, color: cssVar("--bad"),
           values: xs.map((t) => ringAt.has(t) ? ACTIONS.indexOf(ringAt.get(t).action) : null),
-          fmt: (v, di) => { const r = ringAt.get(xs[di]); return r ? (REASON_TEXT[r.restrict_reason] || r.restrict_reason) : "–"; } },
-        { label: "Last squeeze", scale: "y2", color: cssVar("--s5"), width: 2.5, values: held(c, (r) => r.last_squeeze == null ? null : Number(r.last_squeeze)),
+          fmt: (v, di) => { const r = ringAt.get(xs[di]); return r ? (REASON_SHORT[r.restrict_reason] || REASON_TEXT[r.restrict_reason] || r.restrict_reason) : "–"; } },
+        { label: "Last squeeze", scale: "y2", color: cssVar("--s6"), width: 2.5, values: held(c, (r) => r.last_squeeze == null ? null : Number(r.last_squeeze)),
           fmt: (v) => v == null ? "–" : String(v) },
         { label: "Policy", pointsOnly: true, scale: "y2", color: "transparent", values: xs.map(() => 0),
           fmt: (v, di) => { const b = bands.filter((x) => x.t0 <= xs[di]).pop(); return b ? POLICY_BAND[b.kind][1] : "–"; } },
