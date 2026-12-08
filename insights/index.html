@@ -286,9 +286,9 @@ section.card details.more { border: 0; padding: 0; }
   <!-- ===================== Progress ===================== -->
   <p class="tab-empty" id="empty-progress" hidden></p>
   <section class="card" data-panel="progress" id="ready-card" hidden>
-    <h2>Ready for live learning (stage 3)?</h2>
+    <h2>Ready for stage 4 (confirm)?</h2>
     <p class="verdict" id="verdict-ready"></p>
-    <p class="hint">All study machines together, since the study started on 6 Oct; it does not follow the machine picker. Decisions count only when the machine received them. Live learning, where a learned policy starts choosing, begins only when all 8 are met. Conditions 1 to 4 and 6 are counted live; 5, 7 and 8 come from the last readiness report.</p>
+    <p class="hint">The plan's gate at the end of stage 3. All study machines together; it does not follow the machine picker. Every 2-day block is grouped by its household: the feeding card of that week for the fed side, curing for the other side (the warm-up week is left out). A score counts for its block after the block's washout. Good is squeeze 3 to 5 with no sour smell at the material. Stage 4 then runs the final policy alone for one week.</p>
     <ol class="ready" id="ready-table"></ol>
     <p class="hint" id="ready-source"></p>
   </section>
@@ -903,144 +903,94 @@ const grade = (o) => {   // the study's reward for one score (Machine_Learning/r
 };
 const outcomeOf = (s) => s === 1 ? "good" : s === -1 ? "dry" : s === -2 ? "wet / sour / dust" : null;
 
-// ---------------------------------------------------------------- stage 3 readiness
-// The same 8 conditions as `python -m Machine_Learning readiness` (readiness.py,
-// targets from its ReadinessConfig via readiness.json). 1-4 and 6 are counted
-// here from Supabase, for every study machine since STUDY_START; 5, 7 and 8 need
-// training (feed-week profiles, the leave-one-machine-out gate, the harness
-// checklist), so they come from readiness.json, written by
-// `readiness --publish readiness.json` and pushed with this site.
-const STUDY_START = "2026-10-06";
+// ---------------------------------------------------------------- stage 4 readiness
+// The plan's stage 3 gate (Full Plan, "Stage procedures and gates"): at least 10
+// blocks per arm per profile group; the learned arm's in-band share at least
+// matched mode's on heavy and light, and higher on switcher, holiday, binge and
+// curing. Counted live from the blocks and scores tables. Each block's group is
+// the feeding card of the week it starts in (feeding.json) for the fed side, or
+// curing for the other side; warm-up weeks are left out. A score counts for a
+// block when it falls after the block's washout and before its end; good is the
+// study's reward (+1, squeeze 3 to 5 and no sour smell at the material).
+const STAGE3_FROM = "2026-11-09", STAGE4_FROM = "2026-12-21";
+const GATE_BLOCKS = 10;
+const GROUPS = [["heavy", "≥"], ["light", "≥"], ["switcher", ">"], ["holiday", ">"], ["binge", ">"], ["curing", ">"]];
 const torontoNow = (msAgo = 0) => new Date(Date.now() - msAgo).toLocaleString("sv-SE", { timeZone: "America/Toronto" }).slice(0, 19);
-const atOf = (r) => `${r.day} ${String(r.time).slice(0, 8)}`;
-const etaOf = (have, need, perDay) => have >= need ? "met" : perDay <= 0 ? "no progress in the last 7 days"
-  : "~" + new Date(Date.now() + (need - have) / perDay * 864e5).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-let readyShown = 0, readyReport = null;
-// One line per part: label, "now of target", and a bar filled to the share reached (gate lines
-// are differences, so their bar shows met or not).
+let readyShown = 0;
+// One line per part: label, "now of target", and a bar filled to the share reached.
+// A part with its own ok (comparisons) shows a full bar when met, a short one when not.
 function barsHtml(bars) {
   if (!bars || !bars.length) return "";
   return `<div class="rbars">` + bars.map((b) => {
-    const ok = b.low ? b.now <= b.target : b.now >= b.target;
-    const fill = b.target === 0 || b.target < 0 ? (ok ? 100 : 40) : b.low ? (ok ? 100 : Math.max(5, 100 * b.target / b.now)) : Math.min(100, 100 * b.now / b.target);
+    const ok = b.ok !== undefined ? b.ok : b.now >= b.target;
+    const fill = b.ok !== undefined ? (ok ? 100 : 40) : Math.min(100, 100 * b.now / b.target);
     return `<div class="rbar${ok ? " ok" : ""}"><span class="l">${esc(b.label)}</span><span class="n">${esc(b.text)}</span>` +
       `<div class="bar"><i style="width:${fill.toFixed(0)}%"></i></div></div>`; }).join("") + `</div>`;
 }
+const mondayOf = (day) => { const d = new Date(day + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
 async function renderReadiness() {
   if (Date.now() - readyShown < 60e3 && $("ready-table").innerHTML) return;   // tab switches do not recount
   $("verdict-ready").textContent = "Counting…";
   const rows = async (path) => (await get(path)).json();
   try {
-    const week = torontoNow(7 * 864e5), weekDay = week.slice(0, 10), weekTime = week.slice(11);
-    const [dec, obs, rep] = await Promise.all([
-      rows(`decisions?select=machine,chamber,day,time,action,restrict_reason&day=gte.${STUDY_START}&limit=20000`),
-      rows(`scores?select=machine,day,time,squeeze,missed&day=gte.${STUDY_START}&limit=20000`),
-      fetch("../readiness.json", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).catch(() => null)]);
-    readyReport = rep;
-    const T = (rep && rep.targets) || { decisions: 750, per_setting: 125, share: 0.15, scores: 175, profile_weeks: 3, decision_log_pct: 98, readings_missing_pct: 1 };
-    const recent = (r) => atOf(r) >= week;
-    // Counted decisions are the applied ones (readiness.py): the report lists the
-    // logged decisions the machines never received (link down, harness stopped),
-    // which are taken off here. Ones dropped after the report show at its next run.
-    const drop = (rep && rep.dropped) || { total: 0, per_action: {}, free_per_action: {} };
-    const out = [];
-    // 1 decisions
-    const dWeek = dec.filter(recent).length / 7;
-    const applied = dec.length - drop.total;
-    out.push({ n: 1, c: "Decisions applied", target: `≥ ${T.decisions}`, now: `${applied} (${dec.length} logged, ${drop.total} never reached the machine)`, met: applied >= T.decisions, eta: etaOf(applied, T.decisions, dWeek) });
-    // 2 per setting, at the overall pace shared five ways (as readiness.py)
-    const per = Object.fromEntries(ACTIONS.map((a) => [a, dec.filter((d) => d.action === a).length - (drop.per_action[a] || 0)]));
-    const short = ACTIONS.filter((a) => per[a] < T.per_setting);
-    out.push({ n: 2, c: "Decisions per setting", target: `≥ ${T.per_setting} each`,
-      now: ACTIONS.map((a) => `${ACTION_NAMES[a]} ${per[a]}`).join(" · "), met: !short.length,
-      eta: short.length ? short.map((a) => `${ACTION_NAMES[a]} ${etaOf(per[a], T.per_setting, dWeek / ACTIONS.length)}`).join(" · ") : "met" });
-    // 3 balance when all five were allowed
-    const free = dec.filter((d) => d.restrict_reason === "none");
-    const freeN = Object.fromEntries(ACTIONS.map((a) => [a, free.filter((d) => d.action === a).length - (drop.free_per_action[a] || 0)]));
-    const freeAll = ACTIONS.reduce((s, a) => s + freeN[a], 0);
-    const share = Object.fromEntries(ACTIONS.map((a) => [a, freeAll ? freeN[a] / freeAll : 0]));
-    out.push({ n: 3, c: "Balance when all five allowed", target: `≥ ${Math.round(T.share * 100)}% each`,
-      now: ACTIONS.map((a) => `${ACTION_NAMES[a]} ${Math.round(share[a] * 100)}%`).join(" · ") + ` (of ${freeAll})`,
-      met: freeAll > 0 && ACTIONS.every((a) => share[a] >= T.share), eta: "evens out with more draws" });
-    // 4 scores
-    const scored = obs.filter((o) => !o.missed && o.squeeze != null);
-    out.push({ n: 4, c: "Scores", target: `≥ ${T.scores}`, now: `${scored.length}`, met: scored.length >= T.scores,
-      eta: etaOf(scored.length, T.scores, scored.filter(recent).length / 7) });
-    // 5 households: from the report
-    const r5 = rep && rep.rows.find((r) => r.n === 5);
-    out.push({ n: 5, c: "Kinds of households (chamber-weeks)", target: r5 ? r5.target : "heavy, light and 2 edge cases",
-      now: r5 ? r5.now : "no report yet", met: !!(r5 && r5.met), eta: r5 ? r5.forecast : "", fromReport: true });
-    // 6 logging over the last 7 days, machines that decided in that time
-    const machines = [...new Set(dec.filter(recent).map((d) => d.machine))].sort();
-    const since = `or=(day.gt.${weekDay},and(day.eq.${weekDay},time.gte.${weekTime}))`;
-    const counts = await Promise.all(machines.map(async (m) => {
-      const res = await get(`machine_status?select=machine&machine=eq.${m}&${since}&limit=1`, { Prefer: "count=exact" });
-      return Number((res.headers.get("Content-Range") || "").split("/")[1] || 0); }));
-    let logOk = machines.length > 0;
-    const parts = machines.map((m, i) => {
-      const decPct = 100 * dec.filter((d) => d.machine === m && recent(d)).length / (7 * 6 * 2);
-      const miss = Math.max(0, 100 * (1 - counts[i] / (7 * 86400 / 42)));
-      logOk = logOk && decPct >= T.decision_log_pct && miss <= T.readings_missing_pct;
-      return `${m.slice(-3)}: decisions ${Math.round(decPct)}%, readings missing ${miss.toFixed(1)}%`; });
-    out.push({ n: 6, c: "Logging, last 7 days", target: `decisions ≥ ${T.decision_log_pct}%, readings missing < ${T.readings_missing_pct}%`,
-      now: parts.join(" · ") || "no machine deciding", met: logOk, eta: logOk ? "met" : "a full clean week" });
-    // 7 gate, 8 harness: from the report
-    const g = rep && rep.gate;
-    // The plan's stage 2 gate (Machine_Learning/gate.py), from the last rotation.
-    const sg = (v) => v == null ? "–" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}`;
-    out.push({ n: 7, c: "Gate: learned policy vs matched mode (the plan)",
-      target: g && g.plan ? `at least matched overall; better on ${g.need_edge_wins} edge profiles; heavy and light within ${g.tolerance}` : "the plan's gate",
-      now: g && g.plan ? `${g.learner} ${sg(g.overall.candidate)} vs matched ${sg(g.overall.matched)} (training run ${g.run_time.replace("T", " ")})` : "no training run with the plan's gate yet",
-      met: !!(g && g.plan && g.passed), eta: g && g.plan ? "rechecked at each training run" : "", fromReport: true });
-    const hk = rep ? Object.entries(rep.harness) : [];
-    out.push({ n: 8, c: "Harness ready to run a learned policy", target: `all ${hk.length || 4} done`,
-      now: hk.length ? `${hk.filter(([, v]) => v).length} of ${hk.length}: ` + hk.map(([k, v]) => `${k} ${v ? "✓" : "–"}`).join(", ") : "no report yet",
-      met: hk.length > 0 && hk.every(([, v]) => v), eta: "", fromReport: true });
-
-
-    // Now against target, one line per measured part: { label, now, target, text, low } where low
-    // means lower is better (readings missing). The bar is the share of the target reached.
-    const B = (label, now, target, text, low = false) => ({ label, now, target, text, low });
-    const fmtPct = (v) => `${(Math.floor(v * 10) / 10).toString()}%`;   // down, so 14.96% never reads as 15%
-    out[0].bars = [B("", applied, T.decisions, `${applied} of ${T.decisions}`)];
-    out[1].bars = ACTIONS.map((a) => B(ACTION_NAMES[a], per[a], T.per_setting, `${per[a]} of ${T.per_setting}`));
-    out[2].bars = ACTIONS.map((a) => B(ACTION_NAMES[a], share[a] * 100, T.share * 100, `${fmtPct(share[a] * 100)} of ${Math.round(T.share * 100)}%`));
-    out[3].bars = [B("", scored.length, T.scores, `${scored.length} of ${T.scores}`)];
-    const weeks = Object.fromEntries([...String(r5 ? r5.now : "").matchAll(/([a-z]+) (\d+)/g)].map((m) => [m[1], Number(m[2])]));
-    out[4].bars = ["heavy", "light", "switcher", "holiday", "binge", "curing"].filter((k) => k in weeks)
-      .map((k) => B(k + (k === "heavy" || k === "light" ? "" : " (edge)"), weeks[k], T.profile_weeks, `${weeks[k]} of ${T.profile_weeks} weeks`));
-    out[5].bars = machines.flatMap((m, i) => {
-      const decPct = 100 * dec.filter((d) => d.machine === m && recent(d)).length / (7 * 6 * 2);
-      const miss = Math.max(0, 100 * (1 - counts[i] / (7 * 86400 / 42)));
-      return [B(`${m.slice(-3)} decisions`, decPct, T.decision_log_pct, `${fmtPct(decPct)} of ${T.decision_log_pct}%`),
-              B(`${m.slice(-3)} readings missing`, miss, T.readings_missing_pct, `${fmtPct(miss)}, at most ${T.readings_missing_pct}%`, true)]; });
-    if (g && g.plan) {
-      const o = g.overall, gd = g.guard || {};
-      out[6].bars = [B("overall vs matched", o.candidate - o.matched, 0, `${sg(o.candidate)} vs ${sg(o.matched)}`),
-        B(`better on edge profiles${g.edge_wins.length ? " (" + g.edge_wins.join(", ") + ")" : ""}`, g.edge_wins.length, g.need_edge_wins, `${g.edge_wins.length} of ${g.need_edge_wins}`)]
-        .concat(["heavy", "light"].filter((p) => gd[p]).map((p) => B(`${p}: no worse than matched − ${g.tolerance}`,
-          (gd[p].candidate ?? -9) - (gd[p].matched ?? 0), -g.tolerance, `${sg(gd[p].candidate)} vs ${sg(gd[p].matched)}`)));
+    const [blocks, sc, feeding] = await Promise.all([
+      rows(`blocks?select=machine,chamber,start_day,start_time,end_day,end_time,washout_until_day,washout_until_time,arm,stage&stage=eq.3&start_day=gte.${STAGE3_FROM}&limit=5000`),
+      rows(`scores?select=machine,chamber,day,time,squeeze,missed,smell_level,smell,smell_where&day=gte.${STAGE3_FROM}&limit=20000`),
+      fetch("../feeding.json", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).catch(() => null)]);
+    const cardOf = {};    // "monday|000" -> {fed, card}
+    for (const w of (feeding && feeding.weeks) || []) for (const r of w.rows) cardOf[`${w.monday}|${r.machine}`] = r;
+    const at = (d, t) => `${d} ${String(t || "00:00:00").slice(0, 8)}`;
+    const good = sc.filter((o) => !o.missed && o.squeeze != null).map((o) => ({ m: o.machine, ch: o.chamber, at: at(o.day, o.time),
+      g: grade({ squeeze: o.squeeze, smell_level: o.smell_level, smell_descriptor: o.smell, smell_location: o.smell_where }) }));
+    // per group and arm: blocks, scores, good scores
+    const tally = {};
+    for (const [g] of GROUPS) for (const arm of ["learned", "matched"]) tally[`${g}|${arm}`] = { blocks: 0, n: 0, good: 0 };
+    let unplaced = 0;
+    for (const bk of blocks) {
+      const r = cardOf[`${mondayOf(bk.start_day)}|${bk.machine.slice(-3)}`];
+      const group = !r ? null : r.fed === bk.chamber ? r.card : "curing";
+      const t = group && tally[`${group}|${bk.arm}`];
+      if (!t) { unplaced++; continue; }
+      t.blocks++;
+      const from = at(bk.washout_until_day || bk.start_day, bk.washout_until_day ? bk.washout_until_time : bk.start_time), to = at(bk.end_day, bk.end_time);
+      for (const o of good) if (o.m === bk.machine && o.ch === bk.chamber && o.at >= from && o.at < to && o.g != null) { t.n++; if (o.g === 1) t.good++; }
     }
-    // One line per harness item, with what it is for (readiness.py harness_done).
-    const HK_WHAT = {
-      "mock run of a learned policy": "the harness runs an exported policy file on a simulated machine",
-      "block schedule": "the 2-day learned / matched blocks per chamber, switching Mon, Wed, Fri at 09:45",
-      "block rows written": "each block logged to Supabase, for the learned vs matched comparison",
-      "policy files kept": "every frozen policy version saved, so each decision traces to its file" };
-    out[7].bars = hk.map(([k, v]) => B(`${k}: ${HK_WHAT[k] || ""}`, v ? 1 : 0, 1, v ? "done" : "not yet"));
+    const pct = (t) => t.n ? t.good / t.n : null;
+    const pctText = (t) => t.n ? `${Math.round(100 * t.good / t.n)}% of ${t.n}` : "no scores";
+    const out = [];
+    // 1 blocks per arm per group
+    const blockBars = GROUPS.flatMap(([g]) => ["learned", "matched"].map((arm) => {
+      const n = tally[`${g}|${arm}`].blocks; return { label: `${g}: ${arm}`, now: n, target: GATE_BLOCKS, text: `${n} of ${GATE_BLOCKS}` }; }));
+    out.push({ n: 1, c: "Blocks per arm and household", target: `≥ ${GATE_BLOCKS} learned and ≥ ${GATE_BLOCKS} matched blocks for each of the 6 groups`,
+      met: blockBars.every((b) => b.now >= b.target), bars: blockBars,
+      eta: "each week adds 3 blocks per side, split at random between the arms, and only the fed side's card grows" });
+    // 2 heavy and light: learned at least matched; 3 edge groups: learned higher
+    const cmp = (g, op) => {
+      const L = tally[`${g}|learned`], M = tally[`${g}|matched`], pl = pct(L), pm = pct(M);
+      const ok = pl != null && pm != null && (op === "≥" ? pl >= pm : pl > pm);
+      return { label: `${g}: learned ${op} matched`, ok, text: `${pctText(L)} vs ${pctText(M)}` }; };
+    const core = GROUPS.filter(([, op]) => op === "≥").map(([g, op]) => cmp(g, op));
+    const edge = GROUPS.filter(([, op]) => op === ">").map(([g, op]) => cmp(g, op));
+    out.push({ n: 2, c: "Heavy and light: learned keeps the compost good at least as often", target: "share of good scores (3 to 5) in learned blocks ≥ matched blocks",
+      met: core.every((b) => b.ok), bars: core, eta: "rechecked as scores come in" });
+    out.push({ n: 3, c: "Edge cases and curing: learned does better", target: "share of good scores in learned blocks > matched blocks, for switcher, holiday, binge and curing",
+      met: edge.every((b) => b.ok), bars: edge, eta: "rechecked as scores come in" });
+    const today = torontoNow().slice(0, 10);
+    out.push({ n: 4, c: "Stage 4: the final policy runs alone", target: "one full week from Mon 21 Dec; the stage 3 result holds, with no more wet aborts than matched mode",
+      met: false, later: true, eta: today >= STAGE4_FROM ? "running now; judged at the end of the week" : "starts Mon 21 Dec, after stage 3 passes" });
     if (tab !== "progress") return;
-    const met = out.filter((r) => r.met).length;
-    $("verdict-ready").textContent = met === out.length ? "All 8 conditions met: live learning (stage 3) can start."
-      : `${met} of ${out.length} conditions met.`;
-    $("ready-table").innerHTML = out.map((r) => `<li><div class="head"><span>${r.n}. ${esc(r.c)}${r.fromReport ? " <small class=\"hint\">(report)</small>" : ""}</span>` +
-      `<span class="pill ${r.met ? "ok" : "warn"}">${r.met ? "met" : "not yet"}</span></div>` + barsHtml(r.bars) +
-      `<dl><dt>Target</dt><dd>${esc(r.target)}</dd>` + "" +
+    const gate = out.slice(0, 3), met = gate.filter((r) => r.met).length;
+    $("verdict-ready").textContent = met === gate.length ? "Stage 3 gate met: the final policy can move to stage 4."
+      : `${met} of ${gate.length} stage 3 conditions met.`;
+    $("ready-table").innerHTML = out.map((r) => `<li><div class="head"><span>${r.n}. ${esc(r.c)}</span>` +
+      `<span class="pill ${r.met ? "ok" : "warn"}">${r.met ? "met" : r.later ? "later" : "not yet"}</span></div>` + barsHtml(r.bars) +
+      `<dl><dt>Target</dt><dd>${esc(r.target)}</dd>` +
       (!r.met && r.eta ? `<dt>When</dt><dd>${esc(r.eta)}</dd>` : "") + `</dl></li>`).join("");
-    $("ready-source").textContent = rep ? `Report (rows marked report): ${rep.generated.replace("T", " ")}. It is updated when a readiness report is run and pushed with this site.`
-      : "No readiness report published yet, so rows 5, 7 and 8 are empty.";
+    $("ready-source").textContent = `${blocks.length} stage 3 blocks since ${STAGE3_FROM}` +
+      (unplaced ? `, ${unplaced} left out (warm-up week or no feeding card)` : "") + `. Counted live.`;
     readyShown = Date.now();
   } catch (e) {
-    $("verdict-ready").textContent = "Could not count the readiness conditions just now.";
+    $("verdict-ready").textContent = "Could not count the stage 4 conditions just now.";
   }
 }
 
