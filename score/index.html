@@ -189,6 +189,29 @@ table.log th { font-size: 12px; color: var(--muted); font-weight: 700; letter-sp
 .entry .confirm { color: var(--bad); font-weight: 600; margin: 0; }
 .photo-views { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .photo-view { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); }
+/* Scores and photos: filters, a table or a photo grid, and a full-size viewer. */
+.sp-filters { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.sp-filters label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.sp-filters select, .sp-filters input { font: 15px var(--sans); padding: 8px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--panel); color: var(--ink); min-width: 0; }
+.sp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sp-check { display: flex; align-items: center; gap: 6px; font-size: 14px; margin-right: auto; }
+.sp-quick, .sp-more { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--ink); font: 14px var(--sans); cursor: pointer; }
+.sp-more { justify-self: center; }
+.sp-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.sp-tile { display: grid; gap: 4px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer;
+  color: var(--ink); font: 12px var(--sans); }
+.sp-tile .sp-img { aspect-ratio: 1; width: 100%; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); object-fit: cover; display: block; }
+.sp-tile .sp-cap { color: var(--muted); line-height: 1.3; }
+.sp-viewer { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .96); display: grid;
+  grid-template-rows: auto 1fr auto; padding: 12px; gap: 8px; color: #fff; }
+.sp-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; place-self: center; min-height: 0; }
+.sp-viewer .sp-bar { display: flex; align-items: center; gap: 8px; }
+.sp-viewer .sp-bar span { flex: 1; font: 14px var(--sans); }
+.sp-viewer button { padding: 10px 14px; border-radius: 8px; border: 1px solid #fff6; background: #0006; color: #fff;
+  font: 15px var(--sans); cursor: pointer; }
 
 
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
@@ -417,16 +440,36 @@ Done: harness fixed, run restarted"></textarea>
   </section>
 
   <section class="card">
-    <h2>Latest scores on this machine</h2>
+    <h2>Scores and photos</h2>
     <p class="hint">Only scoring? The <a href="../simple/">quick score page</a> has just the score and feed forms.</p>
     <p class="pending" id="pending" hidden></p>
-    <div class="scroll">
+    <div class="sp-filters">
+      <label>Machine
+        <select id="sp-machine"><option value="this">This machine</option><option value="all">All machines</option></select></label>
+      <label>Side
+        <select id="sp-side"><option value="">Both</option><option value="L">L</option><option value="R">R</option></select></label>
+      <label>From <input id="sp-from" type="date"></label>
+      <label>To <input id="sp-to" type="date"></label>
+    </div>
+    <div class="sp-row">
+      <label class="sp-check"><input id="sp-photos" type="checkbox"> Only scores with photos</label>
+      <button type="button" class="sp-quick" data-range="14">Last 2 weeks</button>
+      <button type="button" class="sp-quick" data-range="all">Since start</button>
+    </div>
+    <div class="seg sp-view" role="group" aria-label="View">
+      <button type="button" data-view="table" aria-pressed="true">Table</button>
+      <button type="button" data-view="grid" aria-pressed="false">Photo grid</button>
+    </div>
+    <p class="hint" id="sp-count"></p>
+    <div class="scroll" id="sp-table">
       <table class="log">
-        <thead><tr><th>When</th><th>Ch</th><th>Squeeze</th><th>Smell</th><th>By</th><th>Photo</th></tr></thead>
-        <tbody id="recent"><tr><td colspan="6" class="hint">Loading the latest scores…</td></tr></tbody>
+        <thead><tr><th>When</th><th id="sp-mcol" hidden>Machine</th><th>Ch</th><th>Squeeze</th><th>Smell</th><th>By</th><th>Photo</th></tr></thead>
+        <tbody id="recent"><tr><td colspan="7" class="hint">Loading the scores…</td></tr></tbody>
       </table>
     </div>
     <div id="photo-views" class="photo-views" hidden></div>
+    <div id="sp-grid" class="sp-grid" hidden></div>
+    <button type="button" id="sp-more" class="sp-more" hidden>Load 20 more</button>
   </section>
 </main>
 
@@ -830,17 +873,59 @@ function kv(dl, pairs) {
 function pill(text, kind) { const s = document.createElement("span"); s.className = `band ${kind}`; s.textContent = text; return s; }
 const S = () => `serial=eq.${encodeURIComponent(serial())}`;
 
+// ---- scores and photos: the last 2 weeks by default, any range on request,
+// as a table or a grid of photos; 20 scores a page so a long range does not
+// download every photo at once. Photos load only when their tile comes into view.
+const SP_PAGE = 20;
+const STUDY_START = "2026-10-05";            // first bench scores
+const sp = { offset: 0, view: "table", photos: [], urls: new Map(), seq: 0 };
+const dayStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function spRange(days) {
+  const now = new Date();
+  $("sp-to").value = dayStr(now);
+  if (days === "all") { $("sp-from").value = STUDY_START; return; }
+  const from = new Date(now); from.setDate(from.getDate() - (days - 1));
+  $("sp-from").value = dayStr(from);
+}
+spRange(14);
+function spQuery() {
+  const q = ["select=ts_utc,serial,chamber,squeeze,moisture_class,smell_level,smell_descriptor,missed,observer,photo_path",
+    "order=ts_utc.desc"];
+  if ($("sp-machine").value === "this") q.push(S());
+  if ($("sp-side").value) q.push(`chamber=eq.${$("sp-side").value}`);
+  if ($("sp-photos").checked || sp.view === "grid") q.push("photo_path=like.supabase:*");
+  if ($("sp-from").value) q.push(`ts_utc=gte.${new Date(`${$("sp-from").value}T00:00`).toISOString()}`);
+  if ($("sp-to").value) {
+    const end = new Date(`${$("sp-to").value}T00:00`); end.setDate(end.getDate() + 1);
+    q.push(`ts_utc=lt.${end.toISOString()}`);
+  }
+  q.push(`limit=${SP_PAGE}`, `offset=${sp.offset}`);
+  return q.join("&");
+}
+async function photoUrl(path) {
+  if (sp.urls.has(path)) return sp.urls.get(path);
+  const key = path.replace(/^supabase:[^/]+\//, "");
+  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/${PHOTO_BUCKET}/${key}`, { headers: HEADERS });
+  if (!res.ok) throw new Error(res.status);
+  const url = URL.createObjectURL(await res.blob());
+  sp.urls.set(path, url);
+  return url;
+}
+const scoreWords = (r) => r.missed ? "missed"
+  : `squeeze ${r.squeeze ?? "–"}, smell ${r.smell_level ?? "–"}${r.smell_descriptor && r.smell_descriptor !== "none" ? " " + r.smell_descriptor : ""}`;
+const shortSerial = (s) => (s || "").replace(/^LL01-0+/, "") || "000";
+const lazy = "IntersectionObserver" in window ? new IntersectionObserver((seen) => {
+  seen.forEach((e) => { if (e.isIntersecting) { lazy.unobserve(e.target); e.target.load(); } });
+}, { rootMargin: "300px" }) : null;
+
 async function showPhoto(paths) {
   const box = $("photo-views");
   box.textContent = ""; box.hidden = false;
   let failed = 0;
   for (const path of photoList(paths).filter((p) => p.startsWith("supabase:"))) {
-    const key = path.replace(/^supabase:[^/]+\//, "");
     try {
-      const res = await fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/${PHOTO_BUCKET}/${key}`, { headers: HEADERS });
-      if (!res.ok) throw new Error(res.status);
       const img = document.createElement("img"); img.className = "photo-view"; img.alt = "Photo attached to the score";
-      img.src = URL.createObjectURL(await res.blob());
+      img.src = await photoUrl(path);
       box.appendChild(img);
     } catch (e) { failed++; }
   }
@@ -848,36 +933,120 @@ async function showPhoto(paths) {
   box.scrollIntoView({ block: "nearest" });
 }
 
-async function loadRecent() {
-  const body = $("recent");
-  if (!serial()) { body.innerHTML = '<tr><td colspan="6" class="hint">Choose a machine to see its latest scores.</td></tr>'; return; }
+function spTile(item, index) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "sp-tile";
+  const img = document.createElement("img"); img.className = "sp-img"; img.alt = `Photo, ${item.cap}`;
+  const cap = document.createElement("span"); cap.className = "sp-cap"; cap.textContent = item.cap;
+  b.append(img, cap);
+  img.load = () => photoUrl(item.path).then((u) => { img.src = u; }).catch(() => { img.alt = "Could not load this photo"; });
+  if (lazy) lazy.observe(img); else img.load();
+  b.addEventListener("click", () => spOpen(index));
+  return b;
+}
+function spOpen(index) {
+  let i = index;
+  const v = document.createElement("div"); v.className = "sp-viewer";
+  v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", "Photo");
+  const top = document.createElement("div"); top.className = "sp-bar";
+  const cap = document.createElement("span");
+  const close = document.createElement("button"); close.type = "button"; close.textContent = "Close";
+  top.append(cap, close);
+  const img = document.createElement("img");
+  const nav = document.createElement("div"); nav.className = "sp-bar";
+  const prev = document.createElement("button"); prev.type = "button"; prev.textContent = "‹ Newer";
+  const count = document.createElement("span"); count.style.textAlign = "center";
+  const next = document.createElement("button"); next.type = "button"; next.textContent = "Older ›";
+  nav.append(prev, count, next);
+  v.append(top, img, nav);
+  const show = () => {
+    const it = sp.photos[i];
+    cap.textContent = it.cap; count.textContent = `${i + 1} of ${sp.photos.length}${$("sp-more").hidden ? "" : "+"}`;
+    prev.disabled = i === 0; next.disabled = i === sp.photos.length - 1;
+    img.removeAttribute("src"); img.alt = `Photo, ${it.cap}`;
+    photoUrl(it.path).then((u) => { if (sp.photos[i] === it) img.src = u; }).catch(() => { img.alt = "Could not load this photo"; });
+  };
+  const shut = () => { v.remove(); document.removeEventListener("keydown", keys); };
+  const keys = (e) => {
+    if (e.key === "Escape") shut();
+    else if (e.key === "ArrowLeft" && i > 0) { i--; show(); }
+    else if (e.key === "ArrowRight" && i < sp.photos.length - 1) { i++; show(); }
+  };
+  close.addEventListener("click", shut);
+  prev.addEventListener("click", () => { if (i > 0) { i--; show(); } });
+  next.addEventListener("click", () => { if (i < sp.photos.length - 1) { i++; show(); } });
+  document.addEventListener("keydown", keys);
+  document.body.appendChild(v); show(); close.focus();
+}
+
+async function loadRecent(more) {
+  const body = $("recent"), grid = $("sp-grid"), all = $("sp-machine").value === "all";
+  const seq = ++sp.seq;
+  if (!more) {
+    sp.offset = 0; sp.photos = [];
+    sp.urls.forEach((u) => URL.revokeObjectURL(u)); sp.urls.clear();
+    body.textContent = ""; grid.textContent = ""; $("photo-views").hidden = true;
+  }
+  $("sp-mcol").hidden = !all;
+  $("sp-table").hidden = sp.view !== "table"; grid.hidden = sp.view !== "grid";
+  if (!all && !serial()) {
+    body.innerHTML = '<tr><td colspan="7" class="hint">Choose a machine, or pick All machines.</td></tr>';
+    $("sp-more").hidden = true; $("sp-count").textContent = ""; return;
+  }
+  $("sp-more").disabled = true;
   try {
-    const rows = await study("observations", `select=ts_utc,chamber,squeeze,moisture_class,smell_level,` +
-      `smell_descriptor,missed,observer,photo_path&${S()}&order=ts_utc.desc&limit=10`);
-    body.textContent = "";
-    if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="6" class="hint">No scores yet for this machine. The first one you save appears here.</td></tr>';
-      return;
-    }
+    const rows = await study("observations", spQuery());
+    if (seq !== sp.seq) return;                         // a newer filter took over
+    sp.offset += rows.length;
     rows.forEach((r) => {
-      const tr = document.createElement("tr");
-      const sq = r.missed ? pill("missed", "bad")
-        : (() => { const f = document.createDocumentFragment(); f.append(`${r.squeeze ?? "–"} `);
-            if (r.moisture_class) f.append(pill(r.moisture_class, r.moisture_class)); return f; })();
-      const smell = r.missed ? "" : `${r.smell_level ?? "–"}${r.smell_descriptor && r.smell_descriptor !== "none" ? " " + r.smell_descriptor : ""}`;
-      let photo = "";
-      if (r.photo_path && r.photo_path.startsWith("supabase:")) {
-        const n = photoList(r.photo_path).length;
-        photo = document.createElement("button"); photo.className = "linkish"; photo.textContent = n > 1 ? `view (${n})` : "view";
-        photo.addEventListener("click", () => showPhoto(r.photo_path));
-      } else if (r.photo_path) photo = "on laptop";
-      cells(tr, [when(r.ts_utc), r.chamber, sq, smell, r.observer || "", photo]);
-      body.appendChild(tr);
+      const ch = `${all ? shortSerial(r.serial) + " " : ""}${r.chamber}`;
+      if (sp.view === "table") {
+        const tr = document.createElement("tr");
+        const sq = r.missed ? pill("missed", "bad")
+          : (() => { const f = document.createDocumentFragment(); f.append(`${r.squeeze ?? "–"} `);
+              if (r.moisture_class) f.append(pill(r.moisture_class, r.moisture_class)); return f; })();
+        const smell = r.missed ? "" : `${r.smell_level ?? "–"}${r.smell_descriptor && r.smell_descriptor !== "none" ? " " + r.smell_descriptor : ""}`;
+        let photo = "";
+        if (r.photo_path && r.photo_path.startsWith("supabase:")) {
+          const n = photoList(r.photo_path).length;
+          photo = document.createElement("button"); photo.className = "linkish"; photo.textContent = n > 1 ? `view (${n})` : "view";
+          photo.addEventListener("click", () => showPhoto(r.photo_path));
+        } else if (r.photo_path) photo = "on laptop";
+        const vals = [when(r.ts_utc)].concat(all ? [shortSerial(r.serial)] : [], [r.chamber, sq, smell, r.observer || "", photo]);
+        cells(tr, vals);
+        body.appendChild(tr);
+      } else {
+        const paths = photoList(r.photo_path).filter((p) => p.startsWith("supabase:"));
+        paths.forEach((path, k) => {
+          const item = { path, cap: `${when(r.ts_utc)} · ${ch} · ${scoreWords(r)}${paths.length > 1 ? ` · ${k + 1}/${paths.length}` : ""}` };
+          sp.photos.push(item);
+          grid.appendChild(spTile(item, sp.photos.length - 1));
+        });
+      }
     });
+    $("sp-more").hidden = rows.length < SP_PAGE;
+    const shown = sp.view === "table" ? `${sp.offset} score${sp.offset === 1 ? "" : "s"}`
+      : `${sp.photos.length} photo${sp.photos.length === 1 ? "" : "s"} from ${sp.offset} score${sp.offset === 1 ? "" : "s"}`;
+    $("sp-count").textContent = sp.offset ? `Showing ${shown}${$("sp-more").hidden ? "" : "; more below"}.`
+      : "Nothing in this range. Widen the dates or tap Since start.";
+    if (!sp.offset && sp.view === "table") body.innerHTML = '<tr><td colspan="7" class="hint">No scores in this range.</td></tr>';
   } catch (e) {
-    body.innerHTML = '<tr><td colspan="6" class="hint">Could not load the latest scores. Check the connection; saving still works offline.</td></tr>';
+    if (seq !== sp.seq) return;
+    if (!more) body.innerHTML = '<tr><td colspan="7" class="hint">Could not load the scores. Check the connection; saving still works offline.</td></tr>';
+    $("sp-count").textContent = "Could not load the scores. Check the connection.";
+  } finally {
+    $("sp-more").disabled = false;
   }
 }
+["sp-machine", "sp-side", "sp-from", "sp-to", "sp-photos"].forEach((id) => $(id).addEventListener("change", () => loadRecent()));
+document.querySelectorAll(".sp-quick").forEach((b) => b.addEventListener("click", () => {
+  spRange(b.dataset.range === "all" ? "all" : Number(b.dataset.range)); loadRecent();
+}));
+document.querySelectorAll(".sp-view button").forEach((b) => b.addEventListener("click", () => {
+  sp.view = b.dataset.view;
+  document.querySelectorAll(".sp-view button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  loadRecent();
+}));
+$("sp-more").addEventListener("click", () => loadRecent(true));
 
 async function loadStatus() {
   if (!serial()) return;
