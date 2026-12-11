@@ -288,7 +288,7 @@ section.card details.more { border: 0; padding: 0; }
   <section class="card" data-panel="progress" id="ready-card" hidden>
     <h2>Ready for stage 4 (confirm)?</h2>
     <p class="verdict" id="verdict-ready"></p>
-    <p class="hint">The plan's gate at the end of stage 3. All study machines together; it does not follow the machine picker. Every 2-day block is grouped by its household: the feeding card of that week for the fed side, curing for the other side (the warm-up week is left out). A score counts for its block after the block's washout. Good is squeeze 3 to 5 with no sour smell at the material. Stage 4 then runs the final policy alone for one week.</p>
+    <p class="hint">The stage 3 gate as agreed on 11 Dec: two groups, fed (every feeding card together) and curing, counted from Mon 14 Dec 09:45, when the new policy started. All study machines together; it does not follow the machine picker. A block counts when it got a score after its washout. Good is squeeze 3 to 5 with no sour smell at the material. The holiday customer preview (19 Dec to 4 Jan) is not counted. Stage 4 then runs the final policy alone for one week.</p>
     <ol class="ready" id="ready-table"></ol>
     <p class="hint" id="ready-source"></p>
   </section>
@@ -905,17 +905,25 @@ const grade = (o) => {   // the study's reward for one score (Machine_Learning/r
 const outcomeOf = (s) => s === 1 ? "good" : s === -1 ? "dry" : s === -2 ? "wet / sour / dust" : null;
 
 // ---------------------------------------------------------------- stage 4 readiness
-// The plan's stage 3 gate (Full Plan, "Stage procedures and gates"): at least 10
-// blocks per arm per profile group; the learned arm's in-band share at least
-// matched mode's on heavy and light, and higher on switcher, holiday, binge and
-// curing. Counted live from the blocks and scores tables. Each block's group is
-// the feeding card of the week it starts in (feeding.json) for the fed side, or
-// curing for the other side; warm-up weeks are left out. A score counts for a
-// block when it falls after the block's washout and before its end; good is the
-// study's reward (+1, squeeze 3 to 5 and no sour smell at the material).
-const STAGE3_FROM = "2026-11-09", STAGE4_FROM = "2026-12-21";
+// The stage 3 gate as agreed on 11 Dec 2026 (plan update "Stage 3 plan update:
+// proposal for Fri 11 Dec"): two groups instead of the plan's six. Fed = every
+// feeding card together (heavy, light, switcher, holiday, binge), curing = the
+// other side. At least 10 blocks per arm in each; in fed blocks the learned
+// arm's share of good scores at least matched mode's, in curing blocks higher.
+// The count starts fresh at Mon 14 Dec 09:45 (policy fqi-2026-12-11-98bf08,
+// fair reward, no clock, boost limit); blocks before it are shown as the old
+// policy. The holiday customer preview (19 Dec 09:45 to 4 Jan 09:45, learned
+// policy alone, nobody scores) is not counted. A block counts only when it got
+// at least one score after its washout. Each block's card is the feeding card
+// of the week it starts in (feeding.json); warm-up weeks are left out. Good is
+// squeeze 3 to 5 with no sour smell at the material. The six card groups stay
+// below the gate for information.
+const STAGE3_FROM = "2026-11-09", GATE_FROM = "2026-12-14 09:45:00";
+const PREVIEW_FROM = "2026-12-19 09:45:00", PREVIEW_TO = "2027-01-04 09:45:00";
+const GATE_CHECK = "Fri 15 Jan", STAGE4_FROM = "2027-01-18";
 const GATE_BLOCKS = 10;
-const GROUPS = [["heavy", "≥"], ["light", "≥"], ["switcher", ">"], ["holiday", ">"], ["binge", ">"], ["curing", ">"]];
+const GATE_GROUPS = [["fed", "≥"], ["curing", ">"]];
+const CARD_GROUPS = ["heavy", "light", "switcher", "holiday", "binge", "curing"];
 const torontoNow = (msAgo = 0) => new Date(Date.now() - msAgo).toLocaleString("sv-SE", { timeZone: "America/Toronto" }).slice(0, 19);
 let readyShown = 0;
 // One line per part: label, "now of target", and a bar filled to the share reached.
@@ -943,52 +951,63 @@ async function renderReadiness() {
     const at = (d, t) => `${d} ${String(t || "00:00:00").slice(0, 8)}`;
     const good = sc.filter((o) => !o.missed && o.squeeze != null).map((o) => ({ m: o.machine, ch: o.chamber, at: at(o.day, o.time),
       g: grade({ squeeze: o.squeeze, smell_level: o.smell_level, smell_descriptor: o.smell, smell_location: o.smell_where }) }));
-    // per group and arm: blocks, scores, good scores
+    // per era, group and arm: blocks that got a score after washout, scores, good scores
     const tally = {};
-    for (const [g] of GROUPS) for (const arm of ["learned", "matched"]) tally[`${g}|${arm}`] = { blocks: 0, n: 0, good: 0 };
-    let unplaced = 0;
+    const T = (era, g, arm) => (tally[`${era}|${g}|${arm}`] ||= { blocks: 0, n: 0, good: 0 });
+    let unplaced = 0, preview = 0, unscored = 0;
     for (const bk of blocks) {
+      const start = at(bk.start_day, bk.start_time);
+      if (start >= PREVIEW_FROM && start < PREVIEW_TO) { preview++; continue; }
+      const era = start >= GATE_FROM ? "new" : "old";
       const r = cardOf[`${mondayOf(bk.start_day)}|${bk.machine.slice(-3)}`];
-      const group = !r ? null : r.fed === bk.chamber ? r.card : "curing";
-      const t = group && tally[`${group}|${bk.arm}`];
-      if (!t) { unplaced++; continue; }
-      t.blocks++;
+      const card = !r || r.card === "warm-up" ? null : r.fed === bk.chamber ? r.card : "curing";
+      if (!card || !["learned", "matched"].includes(bk.arm)) { unplaced++; continue; }
       const from = at(bk.washout_until_day || bk.start_day, bk.washout_until_day ? bk.washout_until_time : bk.start_time), to = at(bk.end_day, bk.end_time);
-      for (const o of good) if (o.m === bk.machine && o.ch === bk.chamber && o.at >= from && o.at < to && o.g != null) { t.n++; if (o.g === 1) t.good++; }
+      const mine = good.filter((o) => o.m === bk.machine && o.ch === bk.chamber && o.at >= from && o.at < to && o.g != null);
+      if (!mine.length) { if (era === "new") unscored++; continue; }
+      // the gate group and the card group (the same tally for curing: counted once)
+      for (const t of new Set([T(era, card === "curing" ? "curing" : "fed", bk.arm), T(era, card, bk.arm)])) {
+        t.blocks++; t.n += mine.length; t.good += mine.filter((o) => o.g === 1).length; }
     }
     const pct = (t) => t.n ? t.good / t.n : null;
     const pctText = (t) => t.n ? `${Math.round(100 * t.good / t.n)}% of ${t.n}` : "no scores";
-    const out = [];
-    // 1 blocks per arm per group
-    const blockBars = GROUPS.flatMap(([g]) => ["learned", "matched"].map((arm) => {
-      const n = tally[`${g}|${arm}`].blocks; return { label: `${g}: ${arm}`, now: n, target: GATE_BLOCKS, text: `${n} of ${GATE_BLOCKS}` }; }));
-    out.push({ n: 1, c: "Blocks per arm and household", target: `≥ ${GATE_BLOCKS} learned and ≥ ${GATE_BLOCKS} matched blocks for each of the 6 groups`,
-      met: blockBars.every((b) => b.now >= b.target), bars: blockBars,
-      eta: "each week adds 3 blocks per side, split at random between the arms, and only the fed side's card grows" });
-    // 2 heavy and light: learned at least matched; 3 edge groups: learned higher
-    const cmp = (g, op) => {
-      const L = tally[`${g}|learned`], M = tally[`${g}|matched`], pl = pct(L), pm = pct(M);
+    const cmp = (era, g, op) => {
+      const L = T(era, g, "learned"), M = T(era, g, "matched"), pl = pct(L), pm = pct(M);
       const ok = pl != null && pm != null && (op === "≥" ? pl >= pm : pl > pm);
       return { label: `${g}: learned ${op} matched`, ok, text: `${pctText(L)} vs ${pctText(M)}` }; };
-    const core = GROUPS.filter(([, op]) => op === "≥").map(([g, op]) => cmp(g, op));
-    const edge = GROUPS.filter(([, op]) => op === ">").map(([g, op]) => cmp(g, op));
-    out.push({ n: 2, c: "Heavy and light: learned keeps the compost good at least as often", target: "share of good scores (3 to 5) in learned blocks ≥ matched blocks",
-      met: core.every((b) => b.ok), bars: core, eta: "rechecked as scores come in" });
-    out.push({ n: 3, c: "Edge cases and curing: learned does better", target: "share of good scores in learned blocks > matched blocks, for switcher, holiday, binge and curing",
-      met: edge.every((b) => b.ok), bars: edge, eta: "rechecked as scores come in" });
+    const out = [];
+    // 1 blocks per arm, fed and curing, since 14 Dec
+    const blockBars = GATE_GROUPS.flatMap(([g]) => ["learned", "matched"].map((arm) => {
+      const n = T("new", g, arm).blocks; return { label: `${g}: ${arm}`, now: n, target: GATE_BLOCKS, text: `${n} of ${GATE_BLOCKS}` }; }));
+    out.push({ n: 1, gate: true, c: "Blocks per arm, fed and curing", target: `≥ ${GATE_BLOCKS} learned and ≥ ${GATE_BLOCKS} matched scored blocks, for fed and for curing, counted from Mon 14 Dec 09:45`,
+      met: blockBars.every((b) => b.now >= b.target), bars: blockBars,
+      eta: `about 4-5 blocks per arm a week in each group while scoring; nobody scores 19 Dec to 3 Jan; gate check ${GATE_CHECK} at the earliest` });
+    const fed = cmp("new", "fed", "≥"), cur = cmp("new", "curing", ">");
+    out.push({ n: 2, gate: true, c: "Fed chambers: learned keeps the compost good at least as often", target: "share of good scores (3 to 5) in learned fed blocks ≥ matched fed blocks",
+      met: fed.ok, bars: [fed], eta: "rechecked as scores come in" });
+    out.push({ n: 3, gate: true, c: "Curing chambers: learned does better", target: "share of good scores in learned curing blocks > matched curing blocks (a week without food is the common failure at home)",
+      met: cur.ok, bars: [cur], eta: "rechecked as scores come in" });
+    out.push({ n: 4, info: true, c: "The six households, for information", target: "not part of the gate; a household where learned is clearly worse is raised before stage 4",
+      met: false, bars: CARD_GROUPS.map((g) => { const L = T("new", g, "learned"), M = T("new", g, "matched");
+        return { label: g, ok: pct(L) != null && pct(M) != null && pct(L) >= pct(M), text: `learned ${pctText(L)} vs matched ${pctText(M)}` }; }) });
+    const old = [cmp("old", "fed", "≥"), cmp("old", "curing", ">")];
+    out.push({ n: 5, info: true, c: "Old policy, 9 Nov to 11 Dec, for information", target: "blocks run by the earlier policies (plan reward, clock, no boost limit); not counted toward the gate",
+      met: false, bars: old.map((b) => ({ ...b, label: b.label.replace(":", " (old):") })) });
     const today = torontoNow().slice(0, 10);
-    out.push({ n: 4, c: "Stage 4: the final policy runs alone", target: "one full week from Mon 21 Dec; the stage 3 result holds, with no more wet aborts than matched mode",
-      met: false, later: true, eta: today >= STAGE4_FROM ? "running now; judged at the end of the week" : "starts Mon 21 Dec, after stage 3 passes" });
+    out.push({ n: 6, c: "Stage 4: the final policy runs alone", target: `one full week from Mon 18 Jan at the earliest, once the gate is met; the stage 3 result holds, with no more wet aborts than matched mode`,
+      met: false, later: true, eta: today >= STAGE4_FROM ? "may start once the gate is met" : `gate check ${GATE_CHECK}; stage 4 from Mon 18 Jan at the earliest` });
     if (tab !== "progress") return;
-    const gate = out.slice(0, 3), met = gate.filter((r) => r.met).length;
+    const gate = out.filter((r) => r.gate), met = gate.filter((r) => r.met).length;
     $("verdict-ready").textContent = met === gate.length ? "Stage 3 gate met: the final policy can move to stage 4."
       : `${met} of ${gate.length} stage 3 conditions met.`;
     $("ready-table").innerHTML = out.map((r) => `<li><div class="head"><span>${r.n}. ${esc(r.c)}</span>` +
-      `<span class="pill ${r.met ? "ok" : "warn"}">${r.met ? "met" : r.later ? "later" : "not yet"}</span></div>` + barsHtml(r.bars) +
+      (r.info ? `<span class="pill">info</span></div>` : `<span class="pill ${r.met ? "ok" : "warn"}">${r.met ? "met" : r.later ? "later" : "not yet"}</span></div>`) + barsHtml(r.bars) +
       `<dl><dt>Target</dt><dd>${esc(r.target)}</dd>` +
       (!r.met && r.eta ? `<dt>When</dt><dd>${esc(r.eta)}</dd>` : "") + `</dl></li>`).join("");
     $("ready-source").textContent = `${blocks.length} stage 3 blocks since ${STAGE3_FROM}` +
-      (unplaced ? `, ${unplaced} left out (warm-up week or no feeding card)` : "") + `. Counted live.`;
+      (unscored ? `; ${unscored} since 14 Dec without a score after washout (not counted)` : "") +
+      (preview ? `; ${preview} in the holiday customer preview (not counted)` : "") +
+      (unplaced ? `; ${unplaced} left out (warm-up week or no feeding card)` : "") + `. Counted live.`;
     readyShown = Date.now();
   } catch (e) {
     $("verdict-ready").textContent = "Could not count the stage 4 conditions just now.";
