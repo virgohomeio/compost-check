@@ -1625,7 +1625,7 @@
        "date": "2026-12-14",
        "feeds": [
         {
-         "time": "10:00",
+         "time": "13:00",
          "band": "small",
          "wetness": "normal",
          "grams": 150,
@@ -1638,7 +1638,7 @@
        "date": "2026-12-15",
        "feeds": [
         {
-         "time": "08:30",
+         "time": "10:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
@@ -1651,7 +1651,7 @@
        "date": "2026-12-16",
        "feeds": [
         {
-         "time": "10:30",
+         "time": "13:00",
          "band": "small",
          "wetness": "normal",
          "grams": 150,
@@ -1664,7 +1664,7 @@
        "date": "2026-12-17",
        "feeds": [
         {
-         "time": "07:45",
+         "time": "13:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
@@ -1677,7 +1677,7 @@
        "date": "2026-12-18",
        "feeds": [
         {
-         "time": "10:30",
+         "time": "13:00",
          "band": "small",
          "wetness": "normal",
          "grams": 150,
@@ -1699,7 +1699,7 @@
        "date": "2026-12-14",
        "feeds": [
         {
-         "time": "07:00",
+         "time": "18:30",
          "band": "small",
          "wetness": "normal",
          "grams": 150,
@@ -1725,7 +1725,7 @@
        "date": "2026-12-16",
        "feeds": [
         {
-         "time": "07:00",
+         "time": "13:00",
          "band": "small",
          "wetness": "normal",
          "grams": 150,
@@ -1745,21 +1745,21 @@
          "range": "over 500 g"
         },
         {
-         "time": "07:45",
+         "time": "10:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
          "range": "over 500 g"
         },
         {
-         "time": "08:30",
+         "time": "13:00",
          "band": "medium",
          "wetness": "wet",
          "grams": 375,
          "range": "250-500 g"
         },
         {
-         "time": "10:30",
+         "time": "18:30",
          "band": "medium",
          "wetness": "wet",
          "grams": 375,
@@ -1779,21 +1779,21 @@
          "range": "250-500 g"
         },
         {
-         "time": "07:45",
+         "time": "10:00",
          "band": "medium",
          "wetness": "wet",
          "grams": 375,
          "range": "250-500 g"
         },
         {
-         "time": "08:30",
+         "time": "13:00",
          "band": "medium",
          "wetness": "wet",
          "grams": 375,
          "range": "250-500 g"
         },
         {
-         "time": "10:30",
+         "time": "18:30",
          "band": "medium",
          "wetness": "wet",
          "grams": 375,
@@ -1822,7 +1822,7 @@
          "range": "over 500 g"
         },
         {
-         "time": "10:30",
+         "time": "18:30",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
@@ -1842,21 +1842,21 @@
          "range": "over 500 g"
         },
         {
-         "time": "07:45",
+         "time": "10:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
          "range": "over 500 g"
         },
         {
-         "time": "08:30",
+         "time": "13:00",
          "band": "medium",
          "wetness": "wet",
          "grams": 375,
          "range": "250-500 g"
         },
         {
-         "time": "10:30",
+         "time": "18:30",
          "band": "medium",
          "wetness": "wet",
          "grams": 375,
@@ -1869,14 +1869,14 @@
        "date": "2026-12-16",
        "feeds": [
         {
-         "time": "08:30",
+         "time": "07:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
          "range": "over 500 g"
         },
         {
-         "time": "09:15",
+         "time": "18:30",
          "band": "medium",
          "wetness": "wet",
          "grams": 375,
@@ -1896,7 +1896,7 @@
          "range": "250-500 g"
         },
         {
-         "time": "10:30",
+         "time": "18:30",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
@@ -1909,14 +1909,14 @@
        "date": "2026-12-18",
        "feeds": [
         {
-         "time": "07:00",
+         "time": "10:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
          "range": "over 500 g"
         },
         {
-         "time": "10:30",
+         "time": "13:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
@@ -1930,7 +1930,7 @@
   },
   {
    "monday": "2026-12-21",
-   "stage": "Stage 4: confirm (the final policy runs alone)",
+   "stage": "Stage 3: live learning (learned policy and matched mode in 2-day blocks)",
    "rows": [
     {
      "machine": "000",
@@ -1944,7 +1944,7 @@
        "date": "2026-12-21",
        "feeds": [
         {
-         "time": "10:00",
+         "time": "18:30",
          "band": "small",
          "wetness": "normal",
          "grams": 150,
@@ -1962,7 +1962,7 @@
        "date": "2026-12-23",
        "feeds": [
         {
-         "time": "08:30",
+         "time": "13:00",
          "band": "small",
          "wetness": "normal",
          "grams": 150,
@@ -1975,7 +1975,7 @@
        "date": "2026-12-24",
        "feeds": [
         {
-         "time": "07:45",
+         "time": "18:30",
          "band": "small",
          "wetness": "normal",
          "grams": 150,
@@ -1988,7 +1988,7 @@
        "date": "2026-12-25",
        "feeds": [
         {
-         "time": "10:30",
+         "time": "07:00",
          "band": "small",
          "wetness": "normal",
          "grams": 150,
@@ -2010,14 +2010,14 @@
        "date": "2026-12-21",
        "feeds": [
         {
-         "time": "07:45",
+         "time": "10:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
          "range": "over 500 g"
         },
         {
-         "time": "10:00",
+         "time": "18:30",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
@@ -2030,14 +2030,14 @@
        "date": "2026-12-22",
        "feeds": [
         {
-         "time": "07:45",
+         "time": "07:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
          "range": "over 500 g"
         },
         {
-         "time": "08:30",
+         "time": "13:00",
          "band": "medium",
          "wetness": "wet",
          "grams": 375,
@@ -2050,21 +2050,21 @@
        "date": "2026-12-23",
        "feeds": [
         {
-         "time": "07:00",
+         "time": "10:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
          "range": "over 500 g"
         },
         {
-         "time": "07:45",
+         "time": "13:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
          "range": "over 500 g"
         },
         {
-         "time": "09:15",
+         "time": "18:30",
          "band": "medium",
          "wetness": "wet",
          "grams": 375,
@@ -2084,21 +2084,21 @@
          "range": "over 500 g"
         },
         {
-         "time": "07:45",
+         "time": "10:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
          "range": "over 500 g"
         },
         {
-         "time": "08:30",
+         "time": "13:00",
          "band": "medium",
          "wetness": "wet",
          "grams": 375,
          "range": "250-500 g"
         },
         {
-         "time": "09:15",
+         "time": "18:30",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
@@ -2111,14 +2111,14 @@
        "date": "2026-12-25",
        "feeds": [
         {
-         "time": "07:45",
+         "time": "07:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
          "range": "over 500 g"
         },
         {
-         "time": "10:30",
+         "time": "18:30",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
@@ -2140,7 +2140,7 @@
        "date": "2026-12-21",
        "feeds": [
         {
-         "time": "09:15",
+         "time": "13:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
@@ -2153,7 +2153,7 @@
        "date": "2026-12-22",
        "feeds": [
         {
-         "time": "07:45",
+         "time": "18:30",
          "band": "small",
          "wetness": "normal",
          "grams": 150,
@@ -2166,7 +2166,7 @@
        "date": "2026-12-23",
        "feeds": [
         {
-         "time": "09:15",
+         "time": "10:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
@@ -2179,7 +2179,7 @@
        "date": "2026-12-24",
        "feeds": [
         {
-         "time": "07:45",
+         "time": "18:30",
          "band": "small",
          "wetness": "normal",
          "grams": 150,
@@ -2192,7 +2192,7 @@
        "date": "2026-12-25",
        "feeds": [
         {
-         "time": "07:45",
+         "time": "18:30",
          "band": "small",
          "wetness": "normal",
          "grams": 150,

@@ -721,10 +721,11 @@ function nextDecision(now = Date.now()) {
 }
 // Short forms for the chart legend, where a long text would be cut off.
 const REASON_SHORT = { last_wet: "wet: drying only", last_dry: "dry: gentle only", stale_score: "no score 30 h: middle only",
-  dry_smell: "dry + sour smell: middle or heavy", firmware_modes: "firmware: light or heavy",
+  dry_smell: "dry + sour smell: middle or heavy", no_boost: "score 3-4: all but boost", firmware_modes: "firmware: light or heavy",
   firmware_last_dry: "firmware, dry: light", firmware_last_wet: "firmware, wet: heavy" };
 const REASON_TEXT = { none: "nothing narrowed: all five allowed", last_wet: "last score wet: only drying actions",
   dry_smell: "last score dry with an offensive sour smell: A2 middle or A3 heavy",
+  no_boost: "boost limit, last score 3 or 4: anything but A4 boost",
   last_dry: "last score dry: only gentle actions", stale_score: "no score for 30 h: middle actions only",
   firmware_modes: "firmware modes only: A1 light or A3 heavy", firmware_last_dry: "firmware modes only, last score dry: A1 light",
   firmware_last_wet: "firmware modes only, last score wet: A3 heavy" };
