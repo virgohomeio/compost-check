@@ -160,7 +160,7 @@ function render() {
       <h2>${esc(r.machine)}</h2>
       <div class="roles"><span class="pill fed">Feed ${esc(r.fed)}: ${esc(r.card)} card</span>
         <span class="pill cure">${esc(r.curing)} cures: no food all week</span></div>
-      ${r.unload_monday && !unloadLog.has(keyOf(r.machine, r.fed, wk.monday)) ? `<p class="note"><b>Monday, before the first feed (09:45 from 9 Nov):</b> unload chamber ${esc(r.fed)} (it has cured). Take out about 80 %, leave the rest as a starter, and log it as an unload on Full check.</p>` : ""}
+      ${r.unload_monday && !unloadLog.has(keyOf(r.machine, r.fed, wk.monday)) ? `<p class="note"><b>Monday, after the morning score and before the first feed (07:00):</b> unload chamber ${esc(r.fed)} (it has cured). Take out about 80 % and leave the rest as a starter. Logging it as an unload on Full check hides this note.</p>` : ""}
       <p class="card"><b>${esc(r.card)}:</b> ${esc(data.cards[r.card])}</p>
       ${(() => { const days = r.days.map((d) => dayHtml(r, d)).join("");
         return days ? `<div class="days">${days}</div>` : `<p class="alldone">All of this week's feeds for ${esc(r.machine)} ${esc(r.fed)} are logged ✓</p>`; })()}
