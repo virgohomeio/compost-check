@@ -288,7 +288,7 @@ section.card details.more { border: 0; padding: 0; }
   <section class="card" data-panel="progress" id="ready-card" hidden>
     <h2>Ready for stage 4 (confirm)?</h2>
     <p class="verdict" id="verdict-ready"></p>
-    <p class="hint">The stage 3 gate as agreed on 11 Dec: two groups, fed (every feeding card together) and curing, counted from Mon 14 Dec 09:45, when the new policy started. All study machines together; it does not follow the machine picker. A block counts when it got a score after its washout. Good is squeeze 3 to 5 with no sour smell at the material. The holiday customer preview (19 Dec to 4 Jan) is not counted. Stage 4 then runs the final policy alone for one week.</p>
+    <p class="hint">The stage 3 gate as agreed on 11 Dec: two groups, fed (every feeding card together) and curing, counted from Mon 14 Dec 09:45, when the new policy started. All study machines together; it does not follow the machine picker. A block counts when it got a score after its washout. Good is squeeze 3 to 5 with no sour smell at the material. The holiday break (Fri 18 Dec 09:45 to Mon 4 Jan 09:45: the learned policy alone, no feed pattern, no scoring) is not counted. Stage 4 then runs the final policy alone for one week.</p>
     <ol class="ready" id="ready-table"></ol>
     <p class="hint" id="ready-source"></p>
   </section>
@@ -912,14 +912,14 @@ const outcomeOf = (s) => s === 1 ? "good" : s === -1 ? "dry" : s === -2 ? "wet /
 // arm's share of good scores at least matched mode's, in curing blocks higher.
 // The count starts fresh at Mon 14 Dec 09:45 (policy fqi-2026-12-11-98bf08,
 // fair reward, no clock, boost limit); blocks before it are shown as the old
-// policy. The holiday customer preview (19 Dec 09:45 to 4 Jan 09:45, learned
-// policy alone, nobody scores) is not counted. A block counts only when it got
+// policy. The holiday break (Fri 18 Dec 09:45 to Mon 4 Jan 09:45, learned
+// policy alone, no feed pattern, nobody scores) is not counted. A block counts only when it got
 // at least one score after its washout. Each block's card is the feeding card
 // of the week it starts in (feeding.json); warm-up weeks are left out. Good is
 // squeeze 3 to 5 with no sour smell at the material. The six card groups stay
 // below the gate for information.
 const STAGE3_FROM = "2026-11-09", GATE_FROM = "2026-12-14 09:45:00";
-const PREVIEW_FROM = "2026-12-19 09:45:00", PREVIEW_TO = "2027-01-04 09:45:00";
+const PREVIEW_FROM = "2026-12-18 09:45:00", PREVIEW_TO = "2027-01-04 09:45:00";
 const GATE_CHECK = "Fri 15 Jan", STAGE4_FROM = "2027-01-18";
 const GATE_BLOCKS = 10;
 const GATE_GROUPS = [["fed", "≥"], ["curing", ">"]];
@@ -981,7 +981,7 @@ async function renderReadiness() {
       const n = T("new", g, arm).blocks; return { label: `${g}: ${arm}`, now: n, target: GATE_BLOCKS, text: `${n} of ${GATE_BLOCKS}` }; }));
     out.push({ n: 1, gate: true, c: "Blocks per arm, fed and curing", target: `≥ ${GATE_BLOCKS} learned and ≥ ${GATE_BLOCKS} matched scored blocks, for fed and for curing, counted from Mon 14 Dec 09:45`,
       met: blockBars.every((b) => b.now >= b.target), bars: blockBars,
-      eta: `about 4-5 blocks per arm a week in each group while scoring; nobody scores 19 Dec to 3 Jan; gate check ${GATE_CHECK} at the earliest` });
+      eta: `about 4-5 blocks per arm a week in each group while scoring; last scores Fri 18 Dec, none until Mon 4 Jan; gate check ${GATE_CHECK} at the earliest` });
     const fed = cmp("new", "fed", "≥"), cur = cmp("new", "curing", ">");
     out.push({ n: 2, gate: true, c: "Fed chambers: learned keeps the compost good at least as often", target: "share of good scores (3 to 5) in learned fed blocks ≥ matched fed blocks",
       met: fed.ok, bars: [fed], eta: "rechecked as scores come in" });

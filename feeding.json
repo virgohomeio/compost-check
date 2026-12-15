@@ -1611,7 +1611,7 @@
   },
   {
    "monday": "2026-12-14",
-   "stage": "Stage 3: live learning (learned policy and matched mode in 2-day blocks)",
+   "stage": "Stage 3: live learning (learned policy and matched mode in 2-day blocks) until Fri 18 Dec 09:45. Last scores Fri 18 Dec (morning and evening). Then the holiday break to Mon 4 Jan 09:45: all three machines stay on and the learned policy runs every chamber; feed them freely (no feed pattern, nothing logged), no scoring.",
    "rows": [
     {
      "machine": "000",
@@ -1929,70 +1929,61 @@
    ]
   },
   {
-   "monday": "2026-12-21",
-   "stage": "Stage 3: live learning (learned policy and matched mode in 2-day blocks)",
+   "monday": "2027-01-04",
+   "stage": "Stage 3: live learning (learned policy and matched mode in 2-day blocks), restarted Mon 4 Jan 09:45 after the holiday break",
    "rows": [
     {
      "machine": "000",
      "fed": "L",
      "curing": "R",
-     "card": "light",
+     "card": "holiday",
      "unload_monday": true,
      "days": [
       {
        "day": "Mon",
-       "date": "2026-12-21",
+       "date": "2027-01-04",
        "feeds": [
         {
-         "time": "20:00",
-         "band": "small",
+         "time": "07:00",
+         "band": "medium",
          "wetness": "normal",
-         "grams": 150,
-         "range": "under 250 g"
+         "grams": 375,
+         "range": "250-500 g"
+        },
+        {
+         "time": "20:00",
+         "band": "medium",
+         "wetness": "normal",
+         "grams": 375,
+         "range": "250-500 g"
         }
        ]
       },
       {
        "day": "Tue",
-       "date": "2026-12-22",
+       "date": "2027-01-05",
        "feeds": []
       },
       {
        "day": "Wed",
-       "date": "2026-12-23",
-       "feeds": [
-        {
-         "time": "18:30",
-         "band": "small",
-         "wetness": "normal",
-         "grams": 150,
-         "range": "under 250 g"
-        }
-       ]
+       "date": "2027-01-06",
+       "feeds": []
       },
       {
        "day": "Thu",
-       "date": "2026-12-24",
-       "feeds": [
-        {
-         "time": "20:00",
-         "band": "small",
-         "wetness": "normal",
-         "grams": 150,
-         "range": "under 250 g"
-        }
-       ]
+       "date": "2027-01-07",
+       "feeds": []
       },
       {
        "day": "Fri",
-       "date": "2026-12-25",
+       "date": "2027-01-08",
        "feeds": [
         {
-         "time": "07:00",
-         "band": "small",
-         "wetness": "normal",
-         "grams": 150,
-         "range": "under 250 g"
+         "time": "20:00",
+         "band": "large",
+         "wetness": "wet",
+         "grams": 750,
+         "range": "700-900 g"
         }
        ]
       }
@@ -2007,27 +1998,7 @@
      "days": [
       {
        "day": "Mon",
-       "date": "2026-12-21",
-       "feeds": [
-        {
-         "time": "13:00",
-         "band": "large",
-         "wetness": "wet",
-         "grams": 750,
-         "range": "over 500 g"
-        },
-        {
-         "time": "20:00",
-         "band": "large",
-         "wetness": "wet",
-         "grams": 750,
-         "range": "over 500 g"
-        }
-       ]
-      },
-      {
-       "day": "Tue",
-       "date": "2026-12-22",
+       "date": "2027-01-04",
        "feeds": [
         {
          "time": "07:00",
@@ -2037,7 +2008,34 @@
          "range": "over 500 g"
         },
         {
+         "time": "20:00",
+         "band": "medium",
+         "wetness": "wet",
+         "grams": 375,
+         "range": "250-500 g"
+        }
+       ]
+      },
+      {
+       "day": "Tue",
+       "date": "2027-01-05",
+       "feeds": [
+        {
+         "time": "07:00",
+         "band": "medium",
+         "wetness": "wet",
+         "grams": 375,
+         "range": "250-500 g"
+        },
+        {
          "time": "18:30",
+         "band": "large",
+         "wetness": "wet",
+         "grams": 750,
+         "range": "over 500 g"
+        },
+        {
+         "time": "20:00",
          "band": "medium",
          "wetness": "wet",
          "grams": 375,
@@ -2047,34 +2045,7 @@
       },
       {
        "day": "Wed",
-       "date": "2026-12-23",
-       "feeds": [
-        {
-         "time": "13:00",
-         "band": "large",
-         "wetness": "wet",
-         "grams": 750,
-         "range": "over 500 g"
-        },
-        {
-         "time": "18:30",
-         "band": "large",
-         "wetness": "wet",
-         "grams": 750,
-         "range": "over 500 g"
-        },
-        {
-         "time": "20:00",
-         "band": "medium",
-         "wetness": "wet",
-         "grams": 375,
-         "range": "250-500 g"
-        }
-       ]
-      },
-      {
-       "day": "Thu",
-       "date": "2026-12-24",
+       "date": "2027-01-06",
        "feeds": [
         {
          "time": "07:00",
@@ -2096,6 +2067,33 @@
          "wetness": "wet",
          "grams": 375,
          "range": "250-500 g"
+        },
+        {
+         "time": "20:00",
+         "band": "large",
+         "wetness": "wet",
+         "grams": 750,
+         "range": "over 500 g"
+        }
+       ]
+      },
+      {
+       "day": "Thu",
+       "date": "2027-01-07",
+       "feeds": [
+        {
+         "time": "13:00",
+         "band": "large",
+         "wetness": "wet",
+         "grams": 750,
+         "range": "over 500 g"
+        },
+        {
+         "time": "18:30",
+         "band": "large",
+         "wetness": "wet",
+         "grams": 750,
+         "range": "over 500 g"
         },
         {
          "time": "20:00",
@@ -2108,7 +2106,7 @@
       },
       {
        "day": "Fri",
-       "date": "2026-12-25",
+       "date": "2027-01-08",
        "feeds": [
         {
          "time": "07:00",
@@ -2118,11 +2116,18 @@
          "range": "over 500 g"
         },
         {
-         "time": "20:00",
+         "time": "13:00",
          "band": "large",
          "wetness": "wet",
          "grams": 750,
          "range": "over 500 g"
+        },
+        {
+         "time": "20:00",
+         "band": "medium",
+         "wetness": "wet",
+         "grams": 375,
+         "range": "250-500 g"
         }
        ]
       }
@@ -2137,7 +2142,33 @@
      "days": [
       {
        "day": "Mon",
-       "date": "2026-12-21",
+       "date": "2027-01-04",
+       "feeds": [
+        {
+         "time": "20:00",
+         "band": "large",
+         "wetness": "wet",
+         "grams": 750,
+         "range": "700-900 g"
+        }
+       ]
+      },
+      {
+       "day": "Tue",
+       "date": "2027-01-05",
+       "feeds": [
+        {
+         "time": "13:00",
+         "band": "small",
+         "wetness": "normal",
+         "grams": 150,
+         "range": "under 250 g"
+        }
+       ]
+      },
+      {
+       "day": "Wed",
+       "date": "2027-01-06",
        "feeds": [
         {
          "time": "18:30",
@@ -2149,34 +2180,8 @@
        ]
       },
       {
-       "day": "Tue",
-       "date": "2026-12-22",
-       "feeds": [
-        {
-         "time": "20:00",
-         "band": "small",
-         "wetness": "normal",
-         "grams": 150,
-         "range": "under 250 g"
-        }
-       ]
-      },
-      {
-       "day": "Wed",
-       "date": "2026-12-23",
-       "feeds": [
-        {
-         "time": "13:00",
-         "band": "large",
-         "wetness": "wet",
-         "grams": 750,
-         "range": "700-900 g"
-        }
-       ]
-      },
-      {
        "day": "Thu",
-       "date": "2026-12-24",
+       "date": "2027-01-07",
        "feeds": [
         {
          "time": "20:00",
@@ -2189,14 +2194,208 @@
       },
       {
        "day": "Fri",
-       "date": "2026-12-25",
+       "date": "2027-01-08",
        "feeds": [
         {
-         "time": "20:00",
+         "time": "13:00",
          "band": "small",
          "wetness": "normal",
          "grams": 150,
          "range": "under 250 g"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "monday": "2027-01-11",
+   "stage": "Stage 3: live learning (learned policy and matched mode in 2-day blocks), restarted Mon 4 Jan 09:45 after the holiday break",
+   "rows": [
+    {
+     "machine": "000",
+     "fed": "R",
+     "curing": "L",
+     "card": "holiday",
+     "unload_monday": true,
+     "days": [
+      {
+       "day": "Mon",
+       "date": "2027-01-11",
+       "feeds": [
+        {
+         "time": "13:00",
+         "band": "medium",
+         "wetness": "normal",
+         "grams": 375,
+         "range": "250-500 g"
+        },
+        {
+         "time": "20:00",
+         "band": "medium",
+         "wetness": "normal",
+         "grams": 375,
+         "range": "250-500 g"
+        }
+       ]
+      },
+      {
+       "day": "Tue",
+       "date": "2027-01-12",
+       "feeds": []
+      },
+      {
+       "day": "Wed",
+       "date": "2027-01-13",
+       "feeds": []
+      },
+      {
+       "day": "Thu",
+       "date": "2027-01-14",
+       "feeds": []
+      },
+      {
+       "day": "Fri",
+       "date": "2027-01-15",
+       "feeds": [
+        {
+         "time": "20:00",
+         "band": "large",
+         "wetness": "wet",
+         "grams": 750,
+         "range": "700-900 g"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "machine": "305",
+     "fed": "R",
+     "curing": "L",
+     "card": "binge",
+     "unload_monday": true,
+     "days": [
+      {
+       "day": "Mon",
+       "date": "2027-01-11",
+       "feeds": [
+        {
+         "time": "13:00",
+         "band": "small",
+         "wetness": "normal",
+         "grams": 150,
+         "range": "under 250 g"
+        }
+       ]
+      },
+      {
+       "day": "Tue",
+       "date": "2027-01-12",
+       "feeds": [
+        {
+         "time": "18:30",
+         "band": "small",
+         "wetness": "normal",
+         "grams": 150,
+         "range": "under 250 g"
+        }
+       ]
+      },
+      {
+       "day": "Wed",
+       "date": "2027-01-13",
+       "feeds": [
+        {
+         "time": "20:00",
+         "band": "large",
+         "wetness": "wet",
+         "grams": 750,
+         "range": "700-900 g"
+        }
+       ]
+      },
+      {
+       "day": "Thu",
+       "date": "2027-01-14",
+       "feeds": [
+        {
+         "time": "13:00",
+         "band": "small",
+         "wetness": "normal",
+         "grams": 150,
+         "range": "under 250 g"
+        }
+       ]
+      },
+      {
+       "day": "Fri",
+       "date": "2027-01-15",
+       "feeds": [
+        {
+         "time": "20:00",
+         "band": "large",
+         "wetness": "wet",
+         "grams": 750,
+         "range": "700-900 g"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "machine": "312",
+     "fed": "L",
+     "curing": "R",
+     "card": "holiday",
+     "unload_monday": true,
+     "days": [
+      {
+       "day": "Mon",
+       "date": "2027-01-11",
+       "feeds": [
+        {
+         "time": "07:00",
+         "band": "medium",
+         "wetness": "normal",
+         "grams": 375,
+         "range": "250-500 g"
+        },
+        {
+         "time": "13:00",
+         "band": "medium",
+         "wetness": "normal",
+         "grams": 375,
+         "range": "250-500 g"
+        }
+       ]
+      },
+      {
+       "day": "Tue",
+       "date": "2027-01-12",
+       "feeds": []
+      },
+      {
+       "day": "Wed",
+       "date": "2027-01-13",
+       "feeds": []
+      },
+      {
+       "day": "Thu",
+       "date": "2027-01-14",
+       "feeds": []
+      },
+      {
+       "day": "Fri",
+       "date": "2027-01-15",
+       "feeds": [
+        {
+         "time": "20:00",
+         "band": "large",
+         "wetness": "wet",
+         "grams": 750,
+         "range": "700-900 g"
         }
        ]
       }
