@@ -2227,14 +2227,14 @@
         {
          "time": "13:00",
          "band": "medium",
-         "wetness": "normal",
+         "wetness": "dry",
          "grams": 375,
          "range": "250-500 g"
         },
         {
          "time": "20:00",
          "band": "medium",
-         "wetness": "normal",
+         "wetness": "dry",
          "grams": 375,
          "range": "250-500 g"
         }
@@ -2297,7 +2297,7 @@
         {
          "time": "18:30",
          "band": "small",
-         "wetness": "normal",
+         "wetness": "dry",
          "grams": 150,
          "range": "under 250 g"
         }
