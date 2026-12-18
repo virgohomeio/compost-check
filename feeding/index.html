@@ -109,7 +109,9 @@ const SUPABASE_KEY = "sb_publishable_A31poHKFHwYld6Fy2zjPRQ_-GfIeIWA";
 let fedLog = {}, unloadLog = new Set();
 const keyOf = (m, ch, day) => `${m}|${ch}|${day}`;
 const addDays = (iso, n) => new Date(Date.parse(iso + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
-const openWeeks = () => data.weeks.filter((w) => addDays(w.monday, 4) >= todayIso);
+// a week with "closed_from" leaves the sheet that day, logged or not (the
+// holiday break from Fri 18 Dec: no more feeds to give or log until 4 Jan)
+const openWeeks = () => data.weeks.filter((w) => addDays(w.monday, 4) >= todayIso && !(w.closed_from && todayIso >= w.closed_from));
 async function loadLogs() {
   const first = data.weeks[0].monday, last = addDays(data.weeks[data.weeks.length - 1].monday, 4);
   try {
