@@ -488,7 +488,16 @@ async function load() {
     getAll(`${T("events")}?select=*&${S()}${since}&order=ts_utc.asc`),
     getAll(`${T("observations")}?select=*&${S()}${since}&order=ts_utc.asc`),
   ]);
-  return { readings, machine, decisions, events, observations, from: hours ? Date.now() / 1000 - hours * H : null, loadedAt: Date.now() / 1000 };
+  // The 30 days before the range, chamber and action only: the Policy tab's
+  // "since" walks back into them, so a mode's run shows its true start.
+  let decisionsBefore = [];
+  if (hours) {
+    const t0 = new Date(Date.now() - hours * H * 1000), b0 = new Date(t0.getTime() - 30 * 24 * H * 1000);
+    try {
+      decisionsBefore = await getAll(`${T("decisions")}?select=ts_utc,chamber,action&${S()}&ts_utc=gte.${encodeURIComponent(b0.toISOString())}&ts_utc=lt.${encodeURIComponent(t0.toISOString())}&order=ts_utc.asc`);
+    } catch (e) { decisionsBefore = []; }
+  }
+  return { readings, machine, decisions, decisionsBefore, events, observations, from: hours ? Date.now() / 1000 - hours * H : null, loadedAt: Date.now() / 1000 };
 }
 async function reload() {
   if (serial() !== lidSerial) pollLid();
@@ -782,12 +791,15 @@ async function renderPolicy() {
     const d = ch[c][ch[c].length - 1];
     if (!d) return `<div class="box"><h3>Chamber ${c}</h3><p class="empty">No decision for this chamber in ${RANGE_WORDS()}.</p></div>`;
     const reason = REASON_TEXT[d.restrict_reason] || d.restrict_reason || "";
-    // "since" the first of the run of decisions that kept this same action
-    let i = ch[c].length - 1;
-    while (i > 0 && ch[c][i - 1].action === d.action) i--;
-    const first = ch[c][i], atLeast = i === 0 && data.from != null ? "at least " : "";
+    // "since" the first of the run of decisions that kept this same action,
+    // walking back past the range start into the 30 days before it
+    const before = (data.decisionsBefore || []).filter((r) => r.chamber === c);
+    const run = before.concat(ch[c]);
+    let i = run.length - 1;
+    while (i > 0 && run[i - 1].action === d.action) i--;
+    const first = run[i], atLeast = i === 0 && data.from != null ? "at least " : "";
     // the later decisions that picked it again, so a repeat is not mistaken for a hang
-    const kept = ch[c].slice(i + 1).map((r) => clock(sec(r.ts_utc)));
+    const kept = run.slice(i + 1).map((r) => clock(sec(r.ts_utc)));
     const keptText = !kept.length ? "" : ` Picked again at ${kept.length > 4 ? `${kept.length} decisions, latest ${kept[kept.length - 1]}`
       : orList(kept).replace(/ or /, " and ")} (${kept.length + 1} decisions in a row).`;
     return `<div class="box"><h3>Chamber ${c}</h3><p class="verdict">${actionPill(d.action)} ${esc(ACTION_NAMES[d.action] || "")} since ${atLeast}${when(sec(first.ts_utc))} (${ago(sec(first.ts_utc))}), ${esc(PLAIN.policy(d.policy_version))} from ${esc(orList(actionWords(d.allowed_set)))}.${reason ? ` ${esc(reason.charAt(0).toUpperCase() + reason.slice(1))}.` : ""}${esc(keptText)}</p></div>`;
